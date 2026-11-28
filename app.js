@@ -37,7 +37,9 @@
       ],
       jd: "職缺說明（選填）", jdPh: "貼上職缺的工作內容、條件要求與加分條件。",
       jdHint: "貼了之後，AI 會挑出這個職缺最重視的能力來出題與評分；沒貼就依領域和職缺名稱出題。",
-      uploadFile: "上傳檔案", fileTypes: "PDF、Word（.docx）、TXT、Markdown（.md）、圖片（JPG／PNG），也可以直接拖曳到文字框",
+      modeLabel: "練習模式", modeShortI: "依履歷出題，回答不具體會追問", modeShortP: "完整講完報告，AI 再依內容提問",
+      analysis: "分析項目", ready: "準備清單", readyCam: "鏡頭與麥克風：開始後會請你允許", readyYes: "已提供", readyNo: "尚未提供",
+      uploadFile: "上傳檔案", fileTypes: "PDF、Word、TXT、MD、JPG、PNG・最大 10MB・也可以拖曳到上方",
       fileSent: "檔案會直接交給 AI 讀取；上面的文字框可以再補充說明。", removeFile: "移除檔案",
       errType: "只支援 PDF、Word（.docx）、TXT、Markdown（.md）、JPG、PNG。舊版 .doc 請先另存成 .docx。", errBig: "檔案超過 10 MB。",
       resume: "你的履歷", resumePh: "貼上學歷、實習、社團、競賽經歷，面試官會從這裡挑題目深入追問。",
@@ -130,7 +132,9 @@
       ],
       jd: "Job description (optional)", jdPh: "Paste the responsibilities, requirements, and nice-to-haves from the job posting.",
       jdHint: "If you paste it, the AI focuses its questions and scoring on what this job values most. Otherwise it uses the field and position name.",
-      uploadFile: "Upload file", fileTypes: "PDF, Word (.docx), TXT, Markdown (.md), or an image (JPG/PNG). You can also drag a file onto the text box.",
+      modeLabel: "Practice mode", modeShortI: "Questions from your resume, with follow-ups", modeShortP: "Give your full talk, then answer questions",
+      analysis: "Analysis", ready: "Checklist", readyCam: "Camera and mic: you will be asked when it starts", readyYes: "Added", readyNo: "Not yet",
+      uploadFile: "Upload file", fileTypes: "PDF, Word, TXT, MD, JPG, PNG · up to 10 MB · or drag it onto the box",
       fileSent: "The AI reads this file directly. You can add notes in the text box above.", removeFile: "Remove file",
       errType: "Only PDF, Word (.docx), TXT, Markdown (.md), JPG, and PNG are supported. Save old .doc files as .docx first.", errBig: "The file is larger than 10 MB.",
       resume: "Your resume", resumePh: "Paste your education, internships, clubs, and competitions. The interviewer will pick from these.",
@@ -204,7 +208,7 @@
     session: null,        // { id, questions: [{ id, stage, text }], idx, mock } from /api/start; null = sample question
     // Setup form values, kept here so re-rendering (mode / language switch) doesn't wipe what the user typed.
     // These are what the backend /api/start call will need.
-    form: { track: 0, job: 0, jd: "", resume: "", speakLang: "" },  // speakLang "" = follow UI language; report uses the same language
+    form: { track: 0, job: 0, jd: "", resume: "", speakLang: "", qcount: 3 },  // speakLang "" = follow UI language; report uses the same language
     files: { jd: null, resume: null },  // attached File objects, sent as-is to the backend (see buildStartForm)
     camStream: null,
     camError: false
@@ -292,9 +296,11 @@
   }
 
   async function startInterview(btn) {
-    const label = btn.textContent;
+    const labelEl = btn.querySelector(".start-label") || btn;
+    const label = labelEl.textContent;
     btn.disabled = true;
-    btn.textContent = t.starting;
+    btn.classList.add("loading");
+    labelEl.textContent = t.starting;
     state.session = null;
     try {
       const res = await fetch("api/start", { method: "POST", body: buildStartForm() });
@@ -308,7 +314,8 @@
       // no backend on this host: keep the sample question
     }
     btn.disabled = false;
-    btn.textContent = label;
+    btn.classList.remove("loading");
+    labelEl.textContent = label;
     location.hash = "#interview";
   }
 
@@ -424,10 +431,12 @@
   function setFileStatus(key, msg, bad) {
     const st = $(key + "Status");
     if (st) { st.textContent = msg; st.classList.toggle("err", !!bad); }
+
   }
   function refreshUpload(key) {
     const row = $(key + "Upl");
     if (row) row.outerHTML = uploadRow(key);
+    refreshReady();
   }
   function handleUpload(key, file) {
     if (!file) return;
@@ -478,69 +487,98 @@
       .map((j, i) => `<option value="${i}"${i === f.job ? " selected" : ""}>${esc(j)}</option>`).join("");
   }
 
+  const SENSOR_ICONS = ["smile", "eye", "heart", "mic"];
+  const checkIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const arrowIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const lockIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+
+  // ----- resume and job description: two text boxes side by side, each with its own upload -----
+  const ATTACH = {
+    resume: { label: () => t.resume, ph: () => t.resumePh, max: 8000 },
+    jd: { label: () => t.jd, ph: () => t.jdPh, max: 6000 },
+  };
+  const docBox = (key) => {
+    const c = ATTACH[key];
+    return `
+      <div class="field doc">
+        <label for="${key}Text">${esc(c.label())}</label>
+        <div class="compose">
+          <textarea id="${key}Text" data-field="${key}" data-drop maxlength="${c.max}" placeholder="${esc(c.ph())}">${esc(state.form[key])}</textarea>
+          <div class="compose-bar">${uploadRow(key)}<span class="count" id="${key}Count">${state.form[key].length} / ${c.max}</span></div>
+        </div>
+      </div>`;
+  };
+
+  // Checklist in the summary card: ticks as the resume / job description are filled in
+  function readyList() {
+    const row = (state_, label, note) =>
+      `<li class="ready-item ${state_}"><span class="ready-ic" aria-hidden="true">${state_ === "ok" ? checkIcon : ""}</span><span>${esc(label)}</span>${note ? `<span class="ready-note">${esc(note)}</span>` : ""}</li>`;
+    const has = (k) => !!(state.files[k] || state.form[k].trim());
+    return `<span class="ready-h">${esc(t.ready)}</span><ul>
+      ${row(has("resume") ? "ok" : "todo", t.resume, has("resume") ? t.readyYes : t.readyNo)}
+      ${row(has("jd") ? "ok" : "opt", t.jd, has("jd") ? t.readyYes : t.readyNo)}
+      ${row("info", t.readyCam, "")}
+    </ul>`;
+  }
+  function refreshReady() {
+    const el = $("readyList");
+    if (el) el.innerHTML = readyList();
+  }
+
   function viewSetup() {
     const isI = state.mode === "interview";
     const f = state.form;
+    const lang = f.speakLang || state.lang;
+    const seg = (action, items, current, labelId) =>
+      `<div class="seg-pick" role="radiogroup" aria-labelledby="${labelId}">${items.map(([v, n]) =>
+        `<button type="button" role="radio" aria-checked="${v === current}" data-action="${action}" data-value="${v}">${n}</button>`).join("")}</div>`;
+    const modeTab = (value, icon, title, desc) => {
+      const on = state.mode === value;
+      return `<button type="button" class="mode-tab${on ? " on" : ""}" role="radio" aria-checked="${on}" data-action="mode" data-value="${value}">
+        <span class="mt-ic">${icon}</span>
+        <span class="mt-txt"><b>${esc(title)}</b><small>${esc(desc)}</small></span>
+        <span class="mt-check" aria-hidden="true">${checkIcon}</span>
+      </button>`;
+    };
     return `
-    <div class="wrap">
-      <div class="page-head" style="margin-bottom:28px"><div><h1 class="page-title">${esc(t.title)}</h1><span class="muted" style="font-size:14px">${esc(t.lede)}</span></div></div>
-      <div class="row">
-        <section class="col-main" style="gap:28px">
-          <div class="stack" style="gap:12px">
-            <h2 class="sec-title">${esc(t.step1)}</h2>
-            <div class="grid2">
-              <button type="button" class="mode ${isI ? "on" : ""}" data-action="mode" data-value="interview" aria-pressed="${isI}">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19c0-3 2.2-5 5-5s5 2 5 5"/><path d="M14 18.5c.3-2.3 1.6-3.8 3.5-3.8 1.9 0 3.2 1.5 3.5 3.8"/></svg>
-                <b>${esc(t.interview)}</b><span>${esc(t.interviewDesc)}</span>
-              </button>
-              <button type="button" class="mode ${!isI ? "on" : ""}" data-action="mode" data-value="present" aria-pressed="${!isI}">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4"/></svg>
-                <b>${esc(t.present)}</b><span>${esc(t.presentDesc)}</span>
-              </button>
-            </div>
+    <div class="wrap setup">
+      <div class="setup-head"><div><h1 class="setup-title">${esc(t.title)}</h1><p class="setup-lede">${esc(t.lede)}</p></div></div>
+      <div class="setup-grid">
+        <div class="setup-left">
+          <div class="mode-tabs" role="radiogroup" aria-label="${esc(t.modeLabel)}">
+            ${modeTab("interview", '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19c0-3 2.2-5 5-5s5 2 5 5"/><path d="M14 18.5c.3-2.3 1.6-3.8 3.5-3.8 1.9 0 3.2 1.5 3.5 3.8"/></svg>', t.interview, t.modeShortI)}
+            ${modeTab("present", '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4"/></svg>', t.present, t.modeShortP)}
           </div>
-          <div class="stack" style="gap:12px">
-            <h2 class="sec-title">${esc(t.step2)}</h2>
-            <div class="card stack">
-              ${isI ? `
-                <div class="grid2">
-                  <label class="field">${esc(t.track)}<select data-field="track">${t.tracks.map((tr, i) => `<option value="${i}"${i === f.track ? " selected" : ""}>${esc(tr[0])}</option>`).join("")}</select></label>
-                  <label class="field">${esc(t.job)}<select data-field="job" id="jobSel">${jobOptions()}</select></label>
-                </div>
-                <div class="field">
-                  <label for="jdText">${esc(t.jd)}</label>
-                  <textarea id="jdText" data-field="jd" data-drop rows="5" maxlength="6000" placeholder="${esc(t.jdPh)}">${esc(f.jd)}</textarea>
-                  ${uploadRow("jd")}
-                  <span class="note" style="font-weight:400">${esc(t.jdHint)}</span>
-                </div>
-                <div class="field">
-                  <label for="resumeText">${esc(t.resume)}</label>
-                  <textarea id="resumeText" data-field="resume" data-drop rows="5" maxlength="8000" placeholder="${esc(t.resumePh)}">${esc(f.resume)}</textarea>
-                  ${uploadRow("resume")}
-                </div>
-              ` : `
-                <label class="field">${esc(t.course)}<input placeholder="${esc(t.coursePh)}"></label>
-                <div class="drop">
-                  <label class="btn small" for="slideFile">${esc(t.upload)}</label>
-                  <input type="file" id="slideFile" accept=".pptx,.pdf" hidden>
-                  <span class="muted" id="slideName">${esc(t.uploadHint)}</span>
-                </div>
-                <label class="field">${esc(t.qcount)}<select><option>2</option><option selected>3</option><option>4</option></select></label>
-              `}
+          <section class="card setup-main">
+            ${isI ? `
               <div class="grid2">
-                <label class="field">${esc(t.speakLang)}<select data-field="speakLang">${[["zh", "中文"], ["en", "English"]].map(([v, n]) => `<option value="${v}"${v === (f.speakLang || state.lang) ? " selected" : ""}>${n}</option>`).join("")}</select><span class="note" style="font-weight:400">${esc(t.speakLangHint)}</span></label>
+                <label class="field">${esc(t.track)}<select data-field="track">${t.tracks.map((tr, i) => `<option value="${i}"${i === f.track ? " selected" : ""}>${esc(tr[0])}</option>`).join("")}</select></label>
+                <label class="field">${esc(t.job)}<select data-field="job" id="jobSel">${jobOptions()}</select></label>
               </div>
-            </div>
-          </div>
-        </section>
-        <aside class="col-side">
-          <h2 class="sec-title">${esc(t.step3)}</h2>
-          <div class="card" style="padding:6px 20px">
-            ${t.sensors.map((s) => `<div class="sensor"><div><b>${esc(s[0])}</b><span class="muted">${esc(s[1])}</span></div><span class="state">${esc(t.on)}</span></div>`).join("")}
+              <div class="docs">${docBox("resume")}${docBox("jd")}</div>
+              <span class="note doc-note">${esc(t.fileTypes)}</span>
+            ` : `
+              <label class="field">${esc(t.course)}<input placeholder="${esc(t.coursePh)}"></label>
+              <div class="drop">
+                <label class="btn small" for="slideFile">${uploadIcon}${esc(t.upload)}</label>
+                <input type="file" id="slideFile" accept=".pptx,.pdf" hidden>
+                <span class="muted" id="slideName">${esc(t.uploadHint)}</span>
+              </div>
+              <div class="field"><span id="qcountLabel">${esc(t.qcount)}</span>${seg("qcount", [[2, 2], [3, 3], [4, 4]], f.qcount, "qcountLabel")}</div>
+            `}
+          </section>
+        </div>
+        <aside class="card setup-side">
+          <div class="field"><span id="speakLangLabel">${esc(t.speakLang)}</span>${seg("speakLang", [["zh", "中文"], ["en", "English"]], lang, "speakLangLabel")}<span class="note field-hint">${esc(t.speakLangHint)}</span></div>
+          <div class="field">
+            <span>${esc(t.analysis)}</span>
+            <div class="chips sensor-chips">${t.sensors.map((x, i) => `<span class="sensor-chip" title="${esc(x[1])}">${icon(SENSOR_ICONS[i], 15)}${esc(x[0])}</span>`).join("")}</div>
           </div>
           <label class="check"><input type="checkbox" checked><span>${esc(t.relaxOpt)}</span></label>
-          <p class="note">${esc(t.privacy)}</p>
-          ${isI ? `<button type="button" class="btn primary big" data-action="start">${esc(t.startI)}</button>` : `<a class="btn primary big" href="#present">${esc(t.startP)}</a>`}
+          <p class="privacy privacy-short" title="${esc(t.privacy)}">${lockIcon}<span>${esc(t.local)}</span></p>
+          ${isI ? `<div class="ready" id="readyList">${readyList()}</div>` : ""}
+          ${isI ? `<button type="button" class="btn primary big start-btn" data-action="start"><span class="start-label">${esc(t.startI)}</span>${arrowIcon}</button>`
+                : `<a class="btn primary big start-btn" href="#present"><span class="start-label">${esc(t.startP)}</span>${arrowIcon}</a>`}
         </aside>
       </div>
       <p class="demo-flag">${esc(t.demo)}</p>
@@ -675,6 +713,8 @@
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     filler: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.9 2 5.1 2 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
     ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     warn: '<path d="M12 6v8M12 18.5h.01"/>'
   };
@@ -1231,7 +1271,7 @@
     const el = e.target.closest("[data-action]");
     if (!el) return;
     const a = el.dataset.action;
-    if (a === "mode") { state.mode = el.dataset.value; render(); }
+    if (a === "mode") { if (state.mode !== el.dataset.value) { state.mode = el.dataset.value; render(); } }
     else if (a === "cam") toggleCamera();
     else if (a === "music") { state.panel = "music"; render(); startMusic(); }
     else if (a === "dismiss") { stopMusic(); state.panel = "none"; render(); }
@@ -1241,6 +1281,10 @@
     else if (a === "sel") { state.sel = Number(el.dataset.value); render(); }
     else if (a === "speak") speak();
     else if (a === "start") startInterview(el);
+    else if (a === "speakLang" || a === "qcount") {
+      state.form[a] = a === "qcount" ? Number(el.dataset.value) : el.dataset.value;
+      el.parentElement.querySelectorAll("[role=radio]").forEach((b) => b.setAttribute("aria-checked", b === el));
+    }
     else if (a === "pick") { const inp = $(el.dataset.value + "File"); if (inp) inp.click(); }
     else if (a === "unfile") { state.files[el.dataset.value] = null; refreshUpload(el.dataset.value); }
   });
@@ -1255,7 +1299,7 @@
   });
 
   // Drag a file onto the job description / resume text box (plain text drops still work normally)
-  const dropTarget = (e) => (e.target.closest ? e.target.closest("textarea[data-drop]") : null);
+  const dropTarget = (e) => (e.target.closest ? e.target.closest("textarea[data-drop], [data-drop-card]") : null);
   document.addEventListener("dragover", (e) => {
     const ta = dropTarget(e);
     if (ta) { e.preventDefault(); ta.classList.add("dragging"); }
@@ -1267,8 +1311,9 @@
     ta.classList.remove("dragging");
     if (!e.dataTransfer.files.length) return;
     e.preventDefault();
-    handleUpload(ta.dataset.field, e.dataTransfer.files[0]);
+    handleUpload(ta.dataset.field || ta.dataset.key, e.dataTransfer.files[0]);
   });
+
 
   // Setup form: remember values; changing the field swaps the position list in place (no re-render).
   document.addEventListener("input", (e) => {
@@ -1284,7 +1329,12 @@
       state.volume = Number(e.target.value);
       if (music && music.audio) music.audio.volume = state.volume / 100;
     }
-    else state.form[k] = e.target.value;
+    else {
+      state.form[k] = e.target.value;
+      if (ATTACH[k]) refreshReady();
+      const c = $(k + "Count");
+      if (c) c.textContent = `${e.target.value.length} / ${e.target.maxLength}`;
+    }
   });
 
   window.addEventListener("hashchange", onRouteChange);
