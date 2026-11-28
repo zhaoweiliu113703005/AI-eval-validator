@@ -1,0 +1,25 @@
+{
+  "labels": [
+    "angry",
+    "disgust",
+    "fear",
+    "happy",
+    "neutral",
+    "sad",
+    "surprise"
+  ],
+  "input": {
+    "name": "input",
+    "size": 48,
+    "channels": 1,
+    "mean": 0.5,
+    "std": 0.5,
+    "note": "grayscale face crop, resize to 48x48, x = (pixel/255 - mean) / std"
+  },
+  "output": {
+    "name": "logits",
+    "note": "apply softmax"
+  },
+  "test_accuracy": 0.6659,
+  "dataset": "FER2013 (Kaggle msambare/fer2013)"
+}

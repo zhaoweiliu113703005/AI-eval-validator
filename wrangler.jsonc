@@ -1,0 +1,14 @@
+// Cloudflare Workers config (free plan).
+// The site files are served as static assets; worker/index.js only handles /api/*.
+// API keys go in the dashboard (Settings -> Variables and Secrets), never in this file.
+{
+  "name": "ai-eval-validator",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./",
+    "binding": "ASSETS"
+  },
+  "workers_dev": true,
+  "preview_urls": true
+}

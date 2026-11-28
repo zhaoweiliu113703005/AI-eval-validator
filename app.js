@@ -45,7 +45,7 @@
       qcount: "報告後提問數", speakLang: "練習語言", speakLangHint: "回饋報告也會使用這個語言。",
       step3: "3　分析項目", relaxOpt: "偵測到我很緊張時，提示我可以一邊回答、一邊播放放鬆音樂",
       privacy: "鏡頭畫面只在你的瀏覽器裡分析，不會上傳；只有你上傳的檔案和文字（履歷、職缺說明、逐字稿）會送給 AI 出題與評分。",
-      startI: "開始模擬面試", startP: "開始報告練習",
+      startI: "開始模擬面試", startP: "開始報告練習", starting: "正在準備題目…", qLabel: "第 {n} 題",
       sensors: [["表情辨識", "自訓練 CNN"], ["眼神接觸", "MediaPipe 臉部偵測"], ["心率偵測", "rPPG，只用鏡頭"], ["語音分析", "語速、贅字、緊張程度"]],
       on: "已開啟",
       end: "結束並看報告",
@@ -61,6 +61,8 @@
       musicElapsed: "已播放", volume: "音量", stopMusic: "停止音樂", showAlert: "顯示緊張提示（展示用）",
       liveTitle: "即時分析", tension: "綜合緊張程度", high: "偏高", tensionNote: "綜合表情、心率與聲音，和你暖身時的狀態比較",
       metrics: [["眼神接觸", "72%", "看鏡頭的時間比例", 0], ["表情", "緊繃", "表情辨識 CNN", 1], ["心率", "96", "bpm・暖身時 78", 1], ["語速", "偏快", "每分鐘 268 字", 1]],
+      expr: { loading: "載入表情模型中…", fail: "表情模型載入失敗", noFace: "找不到臉，請面向鏡頭", warm: "暖身中，建立基準", levels: ["放鬆", "略緊繃", "緊繃"],
+        names: { angry: "生氣", disgust: "厭惡", fear: "害怕", happy: "開心", neutral: "中性", sad: "難過", surprise: "驚訝", contempt: "輕蔑" } },
       courseName: "深度學習概論・期中專題報告", presentSub: "課堂報告模式",
       phase1: "報告中", phase2: "AI 提問",
       slideNo: "投影片 4 / 12", slideTitle: "系統架構：哪些是我們自己訓練的模型", slideBody: "表情辨識與語音情緒兩個 CNN 自行訓練，Gemini、Whisper、MediaPipe 則串接現成模型。",
@@ -136,7 +138,7 @@
       qcount: "Questions after presentation", speakLang: "Practice language", speakLangHint: "Your feedback report will be in this language too.",
       step3: "3　Analysis", relaxOpt: "When I seem very nervous, offer relaxing background music while I keep answering",
       privacy: "Camera video is analyzed only in your browser and never uploaded. Only your uploaded files and text (resume, job description, transcript) are sent to the AI for questions and scoring.",
-      startI: "Start mock interview", startP: "Start presentation practice",
+      startI: "Start mock interview", startP: "Start presentation practice", starting: "Preparing questions…", qLabel: "Question {n}",
       sensors: [["Facial expression", "Self-trained CNN"], ["Eye contact", "MediaPipe face detection"], ["Heart rate", "rPPG, camera only"], ["Voice analysis", "Pace, fillers, nervousness"]],
       on: "On",
       end: "End and see report",
@@ -152,6 +154,8 @@
       musicElapsed: "Playing for", volume: "Volume", stopMusic: "Stop music", showAlert: "Show nervousness alert (demo)",
       liveTitle: "Live analysis", tension: "Overall nervousness", high: "High", tensionNote: "Combines expression, heart rate, and voice, compared with your warm-up",
       metrics: [["Eye contact", "72%", "Time looking at camera", 0], ["Expression", "Tense", "Expression CNN", 1], ["Heart rate", "96", "bpm · warm-up 78", 1], ["Pace", "Fast", "162 words per min", 1]],
+      expr: { loading: "Loading expression model…", fail: "Couldn’t load the expression model", noFace: "No face found. Face the camera.", warm: "Warming up", levels: ["Relaxed", "A bit tense", "Tense"],
+        names: { angry: "Angry", disgust: "Disgust", fear: "Fear", happy: "Happy", neutral: "Neutral", sad: "Sad", surprise: "Surprise", contempt: "Contempt" } },
       courseName: "Intro to Deep Learning · Midterm Project", presentSub: "Presentation mode",
       phase1: "Presenting", phase2: "AI questions",
       slideNo: "Slide 4 / 12", slideTitle: "System architecture: which models we trained ourselves", slideBody: "We trained two CNNs for facial expression and speech emotion, and integrated Gemini, Whisper, and MediaPipe.",
@@ -197,6 +201,7 @@
     phase: "talk",        // talk | qa
     sel: 2,
     volume: 40,           // relaxing-music volume 0–100 (applied once real audio is connected)
+    session: null,        // { id, questions: [{ id, stage, text }], idx, mock } from /api/start; null = sample question
     // Setup form values, kept here so re-rendering (mode / language switch) doesn't wipe what the user typed.
     // These are what the backend /api/start call will need.
     form: { track: 0, job: 0, jd: "", resume: "", speakLang: "" },  // speakLang "" = follow UI language; report uses the same language
@@ -232,7 +237,7 @@
     return `
       <div class="cam ${small ? "small" : ""}">
         ${live ? '<video id="camVideo" autoplay playsinline muted></video>' : ""}
-        <div class="overlay">${faceSvg(small)}</div>
+        ${live ? '<canvas id="camOverlay" class="cam-overlay" aria-hidden="true"></canvas>' : `<div class="overlay">${faceSvg(small)}</div>`}
         <div class="tags"><span class="tag">${esc(t.local)}</span>${small ? "" : `<span class="tag hr">${esc(t.hrTag)}</span>`}</div>
         ${small ? "" : `<div class="rec"><span class="rec-dot"></span>${esc(t.recording)}　<span id="timer">${fmt(seconds)}</span></div>`}
         <div class="cam-btn"><button type="button" class="btn small" data-action="cam">${esc(live ? t.camOff : t.camOn)}</button></div>
@@ -273,6 +278,39 @@
   document.addEventListener("error", (e) => {
     if (e.target.classList && e.target.classList.contains("iv-media")) e.target.classList.add("missing");
   }, true);
+
+  // ---------- interview questions from the backend ----------
+  // The question on screen comes from /api/start when a backend is available (the Cloudflare Worker
+  // in worker/). Without one (local preview, or before Cloudflare is set up) the sample question is used,
+  // so the page always works.
+  function currentQuestion() {
+    const ses = state.session;
+    const q = ses && ses.questions[ses.idx];
+    if (!q) return { tag: t.followTag, text: t.question, stage: 3 };
+    const stage = q.stage || ses.idx + 1;
+    return { tag: t.qLabel.replace("{n}", stage), text: q.text, stage };
+  }
+
+  async function startInterview(btn) {
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = t.starting;
+    state.session = null;
+    try {
+      const res = await fetch("api/start", { method: "POST", body: buildStartForm() });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.questions) && data.questions.length) {
+          state.session = { id: data.session_id, questions: data.questions, idx: 0, mock: !!data.mock };
+        }
+      }
+    } catch (e) {
+      // no backend on this host: keep the sample question
+    }
+    btn.disabled = false;
+    btn.textContent = label;
+    location.hash = "#interview";
+  }
 
   // ---------- views ----------
   // Landing page: dark hero (midnight + purple glow) with three floating preview cards
@@ -415,14 +453,17 @@
     </div>`;
   }
 
-  // What the backend /api/start call will receive (not connected yet). Send with fetch(url, { method: "POST", body: buildStartForm() }).
+  // What the backend /api/start call receives (see worker/api/start.js).
   function buildStartForm() {
     const f = state.form, fd = new FormData();
     const jobs = I18N.en.tracks[f.track][1];
     fd.append("mode", state.mode);                      // "interview" | "present"
     fd.append("track", I18N.en.tracks[f.track][0]);     // English name, stable across UI languages
     fd.append("job", f.job < jobs.length ? jobs[f.job] : "other");
-    fd.append("lang", f.speakLang || state.lang);       // "zh" | "en": questions, follow-ups, and report language
+    const lang = f.speakLang || state.lang;
+    const shown = I18N[lang].tracks[f.track][1];
+    fd.append("job_label", f.job < shown.length ? shown[f.job] : "");   // position name in the practice language
+    fd.append("lang", lang);                            // "zh" | "en": questions, follow-ups, and report language
     fd.append("jd_text", f.jd);
     fd.append("resume_text", f.resume);
     if (state.files.jd) fd.append("jd_file", state.files.jd);
@@ -499,7 +540,7 @@
           </div>
           <label class="check"><input type="checkbox" checked><span>${esc(t.relaxOpt)}</span></label>
           <p class="note">${esc(t.privacy)}</p>
-          <a class="btn primary big" href="${isI ? "#interview" : "#present"}">${esc(isI ? t.startI : t.startP)}</a>
+          ${isI ? `<button type="button" class="btn primary big" data-action="start">${esc(t.startI)}</button>` : `<a class="btn primary big" href="#present">${esc(t.startP)}</a>`}
         </aside>
       </div>
       <p class="demo-flag">${esc(t.demo)}</p>
@@ -507,6 +548,7 @@
   }
 
   function viewInterview() {
+    const cq = currentQuestion();
     const side =
       state.panel === "alert" ? `
         <div class="alert" role="status">
@@ -527,14 +569,14 @@
     return `
     <div class="wrap" style="padding-top:24px">
       <div class="page-head">
-        <div class="pills">${t.steps.map((s, i) => `<span class="pill ${i < 2 ? "done" : i === 2 ? "now" : ""}">${i + 1} ${esc(s)}</span>`).join("")}</div>
+        <div class="pills">${t.steps.map((s, i) => `<span class="pill ${i < cq.stage - 1 ? "done" : i === cq.stage - 1 ? "now" : ""}">${i + 1} ${esc(s)}</span>`).join("")}</div>
         <a class="btn small" href="#report">${esc(t.end)}</a>
       </div>
       <div class="row">
         <section class="col-main">
           <div class="call">${interviewerBlock()}<div>${camBlock(false)}</div></div>
           <div class="card stack">
-            <div class="ask"><span class="avatar">AI</span><div><span class="muted">${esc(t.followTag)}</span><p>${esc(t.question)}</p></div></div>
+            <div class="ask"><span class="avatar">AI</span><div><span class="muted">${esc(cq.tag)}</span><p>${esc(cq.text)}</p></div></div>
             <div class="tx"><span class="muted" style="display:block">${esc(t.liveTx)}</span>${esc(t.answer)}</div>
             <div class="acts"><button type="button" class="btn dark"><span class="rec-dot"></span>${esc(t.stop)}</button><button type="button" class="btn" data-action="speak">${esc(t.repeat)}</button></div>
           </div>
@@ -544,7 +586,7 @@
           <div class="card stack">
             <h2 style="font-size:15px">${esc(t.liveTitle)}</h2>
             <div class="grid2" style="gap:10px">
-              ${t.metrics.map((m) => `<div class="metric"><span class="muted">${esc(m[0])}</span><span class="v ${m[3] ? "warn" : ""}">${esc(m[1])}</span><span class="muted" style="font-size:12px">${esc(m[2])}</span></div>`).join("")}
+              ${t.metrics.map((m, i) => `<div class="metric"${i === 1 ? ' id="mExpr"' : ""}><span class="muted">${esc(m[0])}</span><span class="v ${m[3] ? "warn" : ""}">${esc(m[1])}</span><span class="muted sub" style="font-size:12px">${esc(m[2])}</span></div>`).join("")}
             </div>
             <div class="stack" style="gap:6px">
               <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">${esc(t.tension)}</span><b style="color:var(--warn)">${esc(t.high)}</b></div>
@@ -835,6 +877,7 @@
     const f = $("slideFile");
     if (f) f.addEventListener("change", () => { if (f.files[0]) $("slideName").textContent = f.files[0].name; });
     if (r === "report") drawReportCharts();
+    if (r === "interview") paintExprTile();
     if (r === "intro") { watchReveal(); updateHero(); }
   }
 
@@ -874,10 +917,201 @@
       state.camError = true;
     }
     render();
+    if (state.camStream) startExpression();
   }
   function stopCamera() {
+    stopExpression();
     if (state.camStream) state.camStream.getTracks().forEach((tr) => tr.stop());
     state.camStream = null;
+  }
+
+  // ---------- expression analysis: our own CNN, run in the browser ----------
+  // camera frame -> MediaPipe face detector -> square face crop, grayscale, 48x48
+  //   -> expression CNN (models/expression_cnn.onnx, trained with cnn/train_expression_cnn.ipynb) -> 7 probabilities
+  // Everything runs on this device; no frame is uploaded. The libraries load only when the camera turns on.
+  // Tension = share of negative expressions (angry + disgust + fear + sad) compared with the user's own warm-up.
+  // "fear" alone is the model's weakest class (40% on the FER2013 test set), so it is never used on its own.
+  const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+  const MP_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+  const FACE_MODEL = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
+  const NEGATIVE = ["angry", "disgust", "fear", "sad", "contempt"];   // "contempt" exists only in the FERPlus model
+  const EXPR_FPS = 4;            // analyses per second
+  const WARMUP_MS = 15000;       // first 15 s with a face = the user's baseline
+  const expr = {
+    ready: null, session: null, detector: null, meta: null, crop: null,
+    running: false, timer: 0, status: "off",   // off | loading | fail | warm | live
+    probs: null, face: null, baseline: null, warm: [], warmStart: 0,
+  };
+  window.coachExpression = expr;   // for checking in the browser console
+
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const el = document.createElement("script");
+      el.src = src; el.onload = res; el.onerror = () => rej(new Error("Could not load " + src));
+      document.head.appendChild(el);
+    });
+  }
+
+  function loadExpression() {
+    if (expr.ready) return expr.ready;
+    expr.ready = (async () => {
+      if (!window.ort) await loadScript(ORT_URL + "ort.wasm.min.js");
+      ort.env.wasm.wasmPaths = ORT_URL;
+      ort.env.wasm.numThreads = 1;   // single thread: works without cross-origin isolation headers
+      const [meta, session, vision] = await Promise.all([
+        fetch("models/expression_labels.json").then((r) => { if (!r.ok) throw new Error("labels " + r.status); return r.json(); }),
+        ort.InferenceSession.create("models/expression_cnn.onnx", { executionProviders: ["wasm"] }),
+        import(MP_URL + "/vision_bundle.mjs"),
+      ]);
+      const fileset = await vision.FilesetResolver.forVisionTasks(MP_URL + "/wasm");
+      const detector = await vision.FaceDetector.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: FACE_MODEL, delegate: "CPU" },
+        runningMode: "VIDEO", minDetectionConfidence: 0.5,
+      });
+      Object.assign(expr, { meta, session, detector });
+    })();
+    expr.ready.catch(() => { expr.ready = null; });   // allow a retry next time the camera turns on
+    return expr.ready;
+  }
+
+  async function startExpression() {
+    if (expr.running) return;
+    Object.assign(expr, { running: true, status: "loading", probs: null, face: null, baseline: null, warm: [], warmStart: 0 });
+    paintExprTile();
+    try {
+      await loadExpression();
+    } catch (e) {
+      console.warn("Expression model:", e);
+      Object.assign(expr, { running: false, status: "fail" });
+      paintExprTile();
+      return;
+    }
+    if (!expr.running) return;   // camera was turned off while loading
+    expr.status = "warm";
+    tickExpression();
+  }
+
+  function stopExpression() {
+    clearTimeout(expr.timer);
+    Object.assign(expr, { running: false, status: "off", probs: null, face: null });
+  }
+
+  async function tickExpression() {
+    if (!expr.running) return;
+    const started = performance.now();
+    try { await analyzeFrame(); } catch (e) { console.warn("Expression frame:", e); }
+    paintExprTile();
+    drawFaceBox();
+    expr.timer = setTimeout(tickExpression, Math.max(0, 1000 / EXPR_FPS - (performance.now() - started)));
+  }
+
+  const negativeShare = (p) => expr.meta.labels.reduce((sum, label, i) => sum + (NEGATIVE.includes(label) ? p[i] : 0), 0);
+
+  async function analyzeFrame() {
+    const video = $("camVideo");
+    if (route() !== "interview" || !video || video.readyState < 2 || !video.videoWidth) return;
+    const dets = expr.detector.detectForVideo(video, performance.now()).detections;
+    if (!dets.length) { expr.face = null; return; }
+    const area = (d) => d.boundingBox.width * d.boundingBox.height;
+    const box = dets.reduce((a, b) => (area(b) > area(a) ? b : a)).boundingBox;
+
+    // square crop around the face with a small margin, close to how FER2013 faces are framed
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const side = Math.min(Math.max(box.width, box.height) * 1.15, vw, vh);
+    const sx = Math.min(Math.max(0, box.originX + box.width / 2 - side / 2), vw - side);
+    const sy = Math.min(Math.max(0, box.originY + box.height / 2 - side / 2), vh - side);
+    expr.face = { x: sx, y: sy, size: side, vw, vh };
+
+    const { size: S, mean, std, name: inputName } = expr.meta.input;
+    if (!expr.crop) expr.crop = Object.assign(document.createElement("canvas"), { width: S, height: S });
+    const ctx = expr.crop.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(video, sx, sy, side, side, 0, 0, S, S);
+    const px = ctx.getImageData(0, 0, S, S).data;
+    const input = new Float32Array(S * S);
+    for (let i = 0; i < S * S; i++) {
+      const gray = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255;
+      input[i] = (gray - mean) / std;
+    }
+    const out = await expr.session.run({ [inputName]: new ort.Tensor("float32", input, [1, 1, S, S]) });
+    const logits = Array.from(out[expr.meta.output.name].data);
+    const top = Math.max(...logits);
+    const exps = logits.map((v) => Math.exp(v - top));
+    const total = exps.reduce((a, b) => a + b, 0);
+    const p = exps.map((v) => v / total);
+    // smooth over roughly one second so the label does not flicker
+    expr.probs = expr.probs ? expr.probs.map((v, i) => v * 0.7 + p[i] * 0.3) : p;
+
+    if (expr.status === "warm") {
+      if (!expr.warmStart) expr.warmStart = performance.now();
+      expr.warm.push(negativeShare(expr.probs));
+      if (performance.now() - expr.warmStart >= WARMUP_MS) {
+        expr.baseline = expr.warm.reduce((a, b) => a + b, 0) / expr.warm.length;
+        expr.status = "live";
+      }
+    }
+  }
+
+  // 0 relaxed, 1 a bit tense, 2 tense: how much more negative than this user's own warm-up
+  function exprLevel() {
+    const d = negativeShare(expr.probs) - expr.baseline;
+    return d > 0.2 ? 2 : d > 0.08 ? 1 : 0;
+  }
+
+  function topExpression() {
+    const i = expr.probs.indexOf(Math.max(...expr.probs));
+    return { name: t.expr.names[expr.meta.labels[i]] || expr.meta.labels[i], pct: Math.round(expr.probs[i] * 100) };
+  }
+
+  // Writes the live result into the "Expression" tile; with the camera off, the sample value stays.
+  function paintExprTile() {
+    const tile = $("mExpr");
+    if (!tile || expr.status === "off") return;
+    const E = t.expr;
+    let value = "—", note = "", warn = false;
+    if (expr.status === "loading") { value = "…"; note = E.loading; }
+    else if (expr.status === "fail") note = E.fail;
+    else if (!expr.face || !expr.probs) note = E.noFace;
+    else if (expr.status === "warm") {
+      const top = topExpression();
+      const left = expr.warmStart ? Math.max(0, Math.ceil((WARMUP_MS - (performance.now() - expr.warmStart)) / 1000)) : WARMUP_MS / 1000;
+      value = top.name; note = `${E.warm} ${left}s`;
+    } else {
+      const top = topExpression(), lv = exprLevel();
+      value = E.levels[lv]; warn = lv > 0; note = `${top.name} ${top.pct}%`;
+    }
+    const v = tile.querySelector(".v"), sub = tile.querySelector(".sub");
+    v.textContent = value; v.classList.toggle("warn", warn); sub.textContent = note;
+  }
+
+  // Face box and current expression drawn over the (mirrored, object-fit: cover) camera video
+  function drawFaceBox() {
+    const cv = $("camOverlay");
+    if (!cv) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+    const f = expr.face;
+    if (!f || !expr.probs || route() !== "interview") return;
+    const scale = Math.max(w / f.vw, h / f.vh);
+    const ox = (w - f.vw * scale) / 2, oy = (h - f.vh * scale) / 2;
+    const size = f.size * scale;
+    const x = w - (ox + f.x * scale) - size;   // mirror, like the video
+    const y = oy + f.y * scale;
+    ctx.lineWidth = 2 * dpr;
+    ctx.strokeStyle = "rgba(196, 181, 253, .95)";
+    ctx.beginPath(); ctx.roundRect(x, y, size, size, 12 * dpr); ctx.stroke();
+    const top = topExpression();
+    const label = `${top.name} ${top.pct}%`;
+    ctx.font = `600 ${13 * dpr}px Inter, "Noto Sans TC", sans-serif`;
+    const tw = ctx.measureText(label).width + 16 * dpr, th = 24 * dpr;
+    const ly = y - th - 6 * dpr > 0 ? y - th - 6 * dpr : y + 6 * dpr;
+    ctx.fillStyle = "rgba(124, 58, 237, .9)";
+    ctx.beginPath(); ctx.roundRect(x, ly, tw, th, 8 * dpr); ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x + 8 * dpr, ly + th / 2);
   }
 
   // ---------- relaxing background music (plays while the interview continues) ----------
@@ -955,7 +1189,7 @@
   // speak(text, lang): reads text aloud; later the interview turn loop will call this with each new question.
   // Returns a promise that resolves when speaking ends (or is stopped).
   let speakRun = 0;
-  async function speak(text = t.question, lang = state.lang) {
+  async function speak(text = currentQuestion().text, lang = state.lang) {
     if (!tts) return;
     const run = ++speakRun;          // a newer call cancels this one
     tts.cancel();
@@ -1006,6 +1240,7 @@
     else if (a === "toTalk") { state.phase = "talk"; render(); }
     else if (a === "sel") { state.sel = Number(el.dataset.value); render(); }
     else if (a === "speak") speak();
+    else if (a === "start") startInterview(el);
     else if (a === "pick") { const inp = $(el.dataset.value + "File"); if (inp) inp.click(); }
     else if (a === "unfile") { state.files[el.dataset.value] = null; refreshUpload(el.dataset.value); }
   });

@@ -348,6 +348,7 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 }
 .cam.small { height: 200px; border-radius: 14px; }
 .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.cam .cam-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cam .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .cam .tags { position: absolute; left: 14px; top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
 .cam .tag { background: rgba(255,255,255,.14); color: #E8ECF1; font-size: 13px; padding: 5px 10px; border-radius: 999px; }
