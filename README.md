@@ -36,8 +36,8 @@ To change the interviewer's look or movement, edit `PORTRAIT_PROMPT` and `CLIPS`
 - 五個畫面：首頁簡介 → 設定 → 面試進行中／課堂報告 → 回饋報告（網址 `#intro`、`#setup`、`#interview`、`#present`、`#report`）
 - 右上角中文／English 切換，會記住選擇
 - 「開啟鏡頭」顯示真的鏡頭畫面（只在瀏覽器裡，不上傳）
-- 表情辨識：開鏡頭後，用 MediaPipe 找臉，再用我們自己訓練的 CNN（`models/expression_cnn.onnx`，FER2013 測試準確率 66.6%）在瀏覽器裡判斷表情；前 15 秒是暖身基準，之後依「負面表情比例」比基準高多少顯示放鬆／略緊繃／緊繃。訓練方式見 `cnn/README.md`
-  Expression: after the camera turns on, MediaPipe finds the face and our own CNN (`models/expression_cnn.onnx`, 66.6% on the FER2013 test set) classifies it in the browser. The first 15 s set a personal baseline; tension is how far the share of negative expressions rises above it. See `cnn/README.md` for training.
+- 表情辨識：開鏡頭後，用 MediaPipe 找臉，再用我們自己訓練的 CNN（`models/expression_cnn.onnx`，用 FER+ 標籤訓練，8 種表情，FER+ 測試準確率 82.4%）在瀏覽器裡判斷表情；前 15 秒是暖身基準，之後依「負面表情比例」比基準高多少顯示放鬆／略緊繃／緊繃。訓練方式見 `cnn/README.md`
+  Expression: after the camera turns on, MediaPipe finds the face and our own CNN (`models/expression_cnn.onnx`, trained on FERPlus labels, 8 expressions, 82.4% on the FERPlus test set) classifies it in the browser. The first 15 s set a personal baseline; tension is how far the share of negative expressions rises above it. See `cnn/README.md` for training.
 - 偵測到緊張時可以「播放放鬆音樂」：面試照常進行，音樂在背景播放，直到使用者停止。目前只有畫面、計時和音量條，沒有聲音；之後接上組員測試的音樂 API（接的位置見 app.js 的 `startMusic`）
   Relaxing music plays in the background while the interview continues. Visual only for now; hook the team's music API into `startMusic` in app.js.
 - 「再唸一次題目」用瀏覽器內建語音朗讀

@@ -7,7 +7,7 @@ and then runs **in the user's browser** (onnxruntime-web). Camera frames are nev
 
 ```
 camera frame ──► face detection (MediaPipe, in browser) ──► crop face, grayscale, 48x48
-             ──► expression CNN (ONNX, in browser) ──► 7 expression probabilities
+             ──► expression CNN (ONNX, in browser) ──► 8 expression probabilities (v1: 7)
              ──► "tension" score, compared with the user's own warm-up baseline
 ```
 
@@ -29,6 +29,19 @@ with 10 voters, MIT license). Cleaner labels, 8 expressions (adds *contempt*), t
 distribution. The output files have the same names as v1, so just replace the two files in `models/`.
 Its test accuracy is measured against the cleaner FERPlus labels, so it is not directly comparable with v1.
 If Kaggle refuses the download, open the FER2013 competition page once and accept its rules (see the notebook).
+
+**The website now uses v2.** Result (FERPlus test set, majority-vote labels, see `confusion_matrix_ferplus.png`):
+
+| | |
+|---|---|
+| Test accuracy | 82.2%, **82.4%** with mirror averaging |
+| Strong classes | happy 0.93, surprise 0.88, neutral 0.87, angry 0.82 |
+| Weak classes | sad 0.58 (often → neutral), fear 0.35 (often → surprise), disgust 0.17 (often → angry), contempt 0.00 (→ neutral / angry) |
+| Output | `logits`: `[batch, 8]`, labels in `expression_labels.json` |
+
+Disgust, fear and contempt have very few training images in FERPlus, so they are rarely predicted on their own.
+The tension score adds up all negative classes (angry, disgust, fear, sad, contempt), so confusion *between*
+negative classes (e.g. disgust → angry) does not change it. The v1 model files are kept outside the repo as a backup.
 
 ## Model (v1)
 

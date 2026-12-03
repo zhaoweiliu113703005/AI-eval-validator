@@ -969,8 +969,8 @@
   // camera frame -> MediaPipe face detector -> square face crop, grayscale, 48x48
   //   -> expression CNN (models/expression_cnn.onnx, trained with cnn/train_expression_cnn.ipynb) -> 7 probabilities
   // Everything runs on this device; no frame is uploaded. The libraries load only when the camera turns on.
-  // Tension = share of negative expressions (angry + disgust + fear + sad) compared with the user's own warm-up.
-  // "fear" alone is the model's weakest class (40% on the FER2013 test set), so it is never used on its own.
+  // Tension = share of negative expressions (angry + disgust + fear + sad + contempt) compared with the user's own warm-up.
+  // Single negative classes are weak (FERPlus test: fear 35%, disgust 17%, contempt ~0%), so they are never used on their own.
   const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
   const MP_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
   const FACE_MODEL = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";

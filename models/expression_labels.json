@@ -1,12 +1,13 @@
 {
   "labels": [
+    "neutral",
+    "happy",
+    "surprise",
+    "sad",
     "angry",
     "disgust",
     "fear",
-    "happy",
-    "neutral",
-    "sad",
-    "surprise"
+    "contempt"
   ],
   "input": {
     "name": "input",
@@ -20,6 +21,7 @@
     "name": "logits",
     "note": "apply softmax"
   },
-  "test_accuracy": 0.6659,
-  "dataset": "FER2013 (Kaggle msambare/fer2013)"
+  "test_accuracy": 0.8223,
+  "test_accuracy_mirror_avg": 0.824,
+  "dataset": "FER2013 images with FERPlus labels (10 voters per image, soft-label training)"
 }
