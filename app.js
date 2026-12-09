@@ -488,13 +488,21 @@
     };
     set(q, PREP.q !== "done" ? t.prepQWait : (PREP.sample ? t.prepQSample : t.prepQDone).replace("{n}", PREP.n), PREP.q === "done");
     set(hr, PREP.restDone ? (HR.baseline ? t.prepHrDone.replace("{b}", Math.round(HR.baseline)) : t.prepHrNone)
-      : HR.status === "rest" ? "" : t.prepCam, PREP.restDone);
+      : HR.status === "rest" ? t.hrRest : t.prepCam, PREP.restDone);
     set(st, STT.status === "ready" ? t.prepSttDone : STT.status === "fail" ? t.prepSttFail : t.prepSttWait.replace("{p}", STT.pct), STT.status === "ready", STT.status === "fail");
     const note = $("prepNote");
     if (note) note.textContent = PREP.restDone && PREP.q !== "done" ? t.prepWaitQ : t.prepTip;
+    const ring = $("restRing"), sec = $("restSec"), left = $("restLeft");
+    if (ring && HR.status !== "rest") {   // during the measurement paintRest() drives the ring
+      ring.style.strokeDashoffset = PREP.restDone ? 0 : 100;
+      const bpm = PREP.restDone && HR.baseline ? Math.round(HR.baseline) : null;
+      sec.innerHTML = bpm ? `${bpm}<small>bpm</small>` : PREP.restDone ? "✓" : "…";
+      left.textContent = PREP.restDone ? (bpm ? t.prepHrDone.replace("{b}", bpm) : t.prepHrNone) : t.prepCam;
+    }
   }
   setInterval(() => { if (route() === "prep") { paintPrep(); paintRest(); } }, 500);
 
+  // Layout: a large countdown ring in the middle; below it a small camera preview and the checklist side by side
   function viewPrep() {
     const resting = HR.status === "rest";
     return `
@@ -503,18 +511,20 @@
         <h1 class="page-title">${esc(t.prepTitle)}</h1>
         <p class="muted">${esc(t.prepSub)}</p>
       </div>
-      <div class="row">
-        <section class="col-main">${camBlock(false, true)}</section>
-        <aside class="col-side">
-          <div class="card stack prep-card" role="status">
-            <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepQ)}</b><span class="muted" id="prepQ"></span></div></div>
-            <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepHr)}</b><span class="muted" id="prepHr"></span>
-              ${resting ? `<div class="prep-timer"><div class="pt-ring" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="pt-track" cx="32" cy="32" r="28"/><circle class="pt-fill" id="restRing" cx="32" cy="32" r="28" pathLength="100"/></svg><b id="restSec">${REST.minSec}</b></div><span class="muted" id="restLeft"></span></div>` : ""}</div></div>
-            <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepStt)}</b><span class="muted" id="prepStt"></span></div></div>
-            <p class="note" id="prepNote">${esc(t.prepTip)}</p>
-            <div class="acts">${resting ? `<button type="button" class="btn small" data-action="skipRest">${esc(t.prepSkip)}</button>` : ""}<a class="btn small" href="#setup">${esc(t.prepBack)}</a></div>
-          </div>
-        </aside>
+      <div class="prep-hero" role="status">
+        <div class="pt-ring big" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="pt-track" cx="32" cy="32" r="29"/><circle class="pt-fill" id="restRing" cx="32" cy="32" r="29" pathLength="100"/></svg><b id="restSec">…</b></div>
+        <b class="prep-hero-title">${esc(t.prepHr)}</b>
+        <span class="muted" id="restLeft"></span>
+      </div>
+      <div class="prep-row">
+        <div class="prep-cam">${camBlock(false, true)}</div>
+        <div class="card stack prep-card">
+          <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepQ)}</b><span class="muted" id="prepQ"></span></div></div>
+          <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepHr)}</b><span class="muted" id="prepHr"></span></div></div>
+          <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepStt)}</b><span class="muted" id="prepStt"></span></div></div>
+          <p class="note" id="prepNote">${esc(t.prepTip)}</p>
+          <div class="acts">${resting ? `<button type="button" class="btn small" data-action="skipRest">${esc(t.prepSkip)}</button>` : ""}<a class="btn small" href="#setup">${esc(t.prepBack)}</a></div>
+        </div>
       </div>
     </div>`;
   }
