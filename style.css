@@ -698,3 +698,20 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { font-size: 13px; padding: 6px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
 .demo-flag { font-size: 12px; color: var(--ink-3); text-align: center; margin-top: 24px; }
+
+/* ---------- preparation page (#prep): AI questions + resting heart rate + speech model ---------- */
+.prep-card { gap: 18px; }
+.prep-step { display: flex; gap: 12px; align-items: flex-start; }
+.prep-step > div { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.prep-step .muted { font-size: 13px; }
+.prep-ic {
+  flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%;
+  border: 2px solid var(--line); border-top-color: var(--accent);
+  animation: prep-spin 0.9s linear infinite;
+}
+.prep-step.done .prep-ic {
+  animation: none; border-color: var(--ok);
+  background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 13px no-repeat;
+}
+@keyframes prep-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .prep-ic { animation-duration: 2.4s; } }

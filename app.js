@@ -66,6 +66,11 @@
       musicFail: "音樂無法播放，請再試一次。",
       restTitle: "等候室", restBody: "面試官馬上就來。請自然坐好、看著鏡頭、頭部不要動，正在量你平靜時的心率。",
       restLeft: "還剩 {n} 秒", restMore: "訊號還不夠，再量一下（最多 60 秒）", restFace: "找不到臉，請面向鏡頭", restSkip: "跳過，直接開始",
+      prepTitle: "題目準備中", prepSub: "AI 正在依你的職缺和履歷出題；同時量 30 秒平靜心率，作為之後判斷緊張的基準。兩件都完成就會自動開始面試。",
+      prepQ: "AI 出題", prepQWait: "出題中…", prepQDone: "已出好 {n} 題", prepQSample: "AI 暫時無法出題，先用 {n} 題範例題目",
+      prepHr: "平靜心率（約 30 秒）", prepCam: "開啟鏡頭中…", prepHrDone: "完成・{b} bpm", prepHrNone: "沒有量到，面試中仍會即時顯示心率",
+      prepStt: "語音辨識模型", prepSttWait: "下載中 {p}%（第一次約 200 MB）", prepSttDone: "已就緒", prepSttFail: "無法使用，面試時改用打字作答",
+      prepTip: "請自然坐好、臉在畫面中、頭部不要動，慢慢呼吸。", prepSkip: "跳過心率量測", prepBack: "返回設定", prepWaitQ: "心率量好了，題目還在準備，好了會自動開始。",
       hrRest: "量測中", hrCalm: "bpm・平靜時 {b}", hrWeak: "訊號不足，請靠近鏡頭、光線充足", hrNoBase: "bpm・沒有量到平靜心率",
       musicElapsed: "已播放", volume: "音量", stopMusic: "停止音樂", showAlert: "顯示緊張提示（展示用）",
       liveTitle: "即時分析", tension: "綜合緊張程度", high: "偏高", tensionNote: "綜合表情、心率與聲音，和你暖身時的狀態比較",
@@ -203,6 +208,11 @@
       musicFail: "The music couldn’t start. Please try again.",
       restTitle: "Waiting room", restBody: "Your interviewer will be right with you. Sit naturally, look at the camera, and keep your head still while we measure your resting heart rate.",
       restLeft: "{n} s left", restMore: "Signal still weak, measuring a bit longer (up to 60 s)", restFace: "No face found. Face the camera.", restSkip: "Skip and start",
+      prepTitle: "Preparing your questions", prepSub: "The AI is writing questions from your job and resume. Meanwhile we measure about 30 s of resting heart rate as your calm baseline. The interview starts by itself when both are done.",
+      prepQ: "AI questions", prepQWait: "Writing…", prepQDone: "{n} questions ready", prepQSample: "The AI is unavailable right now; using {n} sample questions",
+      prepHr: "Resting heart rate (about 30 s)", prepCam: "Turning on the camera…", prepHrDone: "Done · {b} bpm", prepHrNone: "Not measured; heart rate still shows live during the interview",
+      prepStt: "Speech recognition model", prepSttWait: "Downloading {p}% (about 200 MB the first time)", prepSttDone: "Ready", prepSttFail: "Unavailable; you can type your answers",
+      prepTip: "Sit naturally, keep your face in view and your head still, and breathe slowly.", prepSkip: "Skip the heart-rate check", prepBack: "Back to setup", prepWaitQ: "Heart rate done. The questions are still coming; the interview starts as soon as they are ready.",
       hrRest: "Measuring", hrCalm: "bpm · resting {b}", hrWeak: "Weak signal: move closer, add light", hrNoBase: "bpm · no resting rate",
       musicElapsed: "Playing for", volume: "Volume", stopMusic: "Stop music", showAlert: "Show nervousness alert (demo)",
       liveTitle: "Live analysis", tension: "Overall nervousness", high: "High", tensionNote: "Combines expression, heart rate, and voice, compared with your warm-up",
@@ -320,14 +330,14 @@
       ${small ? "" : '<rect x="70" y="58" width="80" height="22" rx="4" stroke="#E0A458" stroke-width="2"/>'}
     </svg>`;
 
-  function camBlock(small) {
+  function camBlock(small, noRec) {
     const live = !!state.camStream;
     return `
       <div class="cam ${small ? "small" : ""}">
         ${live ? '<video id="camVideo" autoplay playsinline muted></video>' : ""}
         ${live ? '<canvas id="camOverlay" class="cam-overlay" aria-hidden="true"></canvas>' : `<div class="overlay">${faceSvg(small)}</div>`}
         <div class="tags"><span class="tag">${esc(t.local)}</span>${small ? "" : `<span class="tag hr">${esc(t.hrTag)}</span>`}</div>
-        ${small ? "" : `<div class="rec"><span class="rec-dot"></span>${esc(t.recording)}　<span id="timer">${fmt(seconds)}</span></div>`}
+        ${small || noRec ? "" : `<div class="rec"><span class="rec-dot"></span>${esc(t.recording)}　<span id="timer">${fmt(seconds)}</span></div>`}
         <div class="cam-btn"><button type="button" class="btn small" data-action="cam">${esc(live ? t.camOff : t.camOn)}</button></div>
       </div>
       ${state.camError ? `<p class="note" role="alert">${esc(t.camFail)}</p>` : ""}`;
@@ -428,28 +438,72 @@
     state.session = newSession({ mock: true, questions: t.qs.map((q, i) => ({ id: `q${i + 1}`, stage: i + 1, text: q[3] })) });
   }
 
-  async function startInterview(btn) {
-    const labelEl = btn.querySelector(".start-label") || btn;
-    const label = labelEl.textContent;
-    btn.disabled = true;
-    btn.classList.add("loading");
-    labelEl.textContent = t.starting;
+  // "Start mock interview" opens the preparation page (#prep): the AI writes the questions while the camera measures
+  // about 30 s of resting heart rate and the speech model downloads. The interview starts when questions and
+  // heart rate are both done, and does not measure the resting heart rate again.
+  const PREP = { q: "idle", n: 0, sample: false, restDone: false, handoff: false };
+  function startInterview() {
     state.session = null;
+    PREP.q = "idle";
+    if (route() === "prep") onRouteChange(); else location.hash = "#prep";
+  }
+  async function fetchQuestions() {
+    if (PREP.q !== "idle") return;
+    PREP.q = "loading";
+    state.session = null;
+    let data = null;
     try {
       const res = await fetch("api/start", { method: "POST", body: buildStartForm() });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.questions) && data.questions.length) {
-          state.session = newSession(data);
-        }
-      }
-    } catch (e) {
-      // no backend on this host: keep the sample question
-    }
-    btn.disabled = false;
-    btn.classList.remove("loading");
-    labelEl.textContent = label;
+      if (res.ok) data = await res.json();
+    } catch (e) { /* no backend on this host: sample questions below */ }
+    if (data && Array.isArray(data.questions) && data.questions.length) state.session = newSession(data);
+    ensureSession();
+    PREP.sample = !data || !!data.mock || !!data.ai_error;
+    PREP.n = state.session.questions.length;
+    PREP.q = "done";
+    paintPrep();
+    prepMaybeGo();
+  }
+  function prepMaybeGo() {
+    if (route() !== "prep" || PREP.q !== "done" || !PREP.restDone || PREP.handoff) return;
+    PREP.handoff = true;   // the interview page takes the camera and the resting heart rate from here
     location.hash = "#interview";
+  }
+  function paintPrep() {
+    const q = $("prepQ"), hr = $("prepHr"), st = $("prepStt");
+    if (!q) return;
+    const set = (el, text, done) => { el.textContent = text; el.closest(".prep-step").classList.toggle("done", !!done); };
+    set(q, PREP.q !== "done" ? t.prepQWait : (PREP.sample ? t.prepQSample : t.prepQDone).replace("{n}", PREP.n), PREP.q === "done");
+    set(hr, PREP.restDone ? (HR.baseline ? t.prepHrDone.replace("{b}", Math.round(HR.baseline)) : t.prepHrNone)
+      : HR.status === "rest" ? "" : t.prepCam, PREP.restDone);
+    set(st, STT.status === "ready" ? t.prepSttDone : STT.status === "fail" ? t.prepSttFail : t.prepSttWait.replace("{p}", STT.pct), STT.status === "ready");
+    const note = $("prepNote");
+    if (note) note.textContent = PREP.restDone && PREP.q !== "done" ? t.prepWaitQ : t.prepTip;
+  }
+  setInterval(() => { if (route() === "prep") { paintPrep(); paintRest(); } }, 500);
+
+  function viewPrep() {
+    const resting = HR.status === "rest";
+    return `
+    <div class="wrap prep" style="padding-top:24px">
+      <div class="page-head">
+        <div><h1 class="page-title">${esc(t.prepTitle)}</h1><span class="muted" style="font-size:14px">${esc(t.prepSub)}</span></div>
+        <a class="btn small" href="#setup">${esc(t.prepBack)}</a>
+      </div>
+      <div class="row">
+        <section class="col-main">${camBlock(false, true)}</section>
+        <aside class="col-side">
+          <div class="card stack prep-card" role="status">
+            <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepQ)}</b><span class="muted" id="prepQ"></span></div></div>
+            <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepHr)}</b><span class="muted" id="prepHr"></span>
+              ${resting ? `<div class="meter"><div id="restBar" style="width:0%"></div></div><span class="muted" id="restLeft"></span>` : ""}</div></div>
+            <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepStt)}</b><span class="muted" id="prepStt"></span></div></div>
+            <p class="note" id="prepNote">${esc(t.prepTip)}</p>
+            ${resting ? `<div><button type="button" class="btn small" data-action="skipRest">${esc(t.prepSkip)}</button></div>` : ""}
+          </div>
+        </aside>
+      </div>
+    </div>`;
   }
 
   // ---------- views ----------
@@ -1328,7 +1382,7 @@
   // ---------- render ----------
   function render() {
     const r = route();
-    const views = { intro: viewIntro, setup: viewSetup, interview: viewInterview, present: viewPresent, report: viewReport };
+    const views = { intro: viewIntro, setup: viewSetup, prep: viewPrep, interview: viewInterview, present: viewPresent, report: viewReport };
     const view = views[r] || viewIntro;
     document.documentElement.lang = state.lang === "en" ? "en" : "zh-Hant";
     renderTopbar();
@@ -1340,6 +1394,7 @@
     if (r === "report") drawReportCharts();
     if (r === "interview" || r === "present") { paintExprTile(); paintHr(); paintRest(); paintMusic(); }
     if (r === "interview" || r === "present") { paintTx(); paintSpeech(); ivShow(IVS.face); }
+    if (r === "prep") { paintPrep(); paintRest(); }
     if (r === "intro") { watchReveal(); updateHero(); }
   }
 
@@ -1354,11 +1409,12 @@
     stopSpeaking();
     stopListening();
     stopMusic();
-    if (r !== "interview" && r !== "present") stopCamera();
+    const live = r === "interview" || r === "present" || r === "prep";   // pages that keep the camera on
+    if (!live) stopCamera();
     stopRecording();   // saved before the report reads it
     clearInterval(timerId);
     seconds = 0;
-    if (r !== "interview" && r !== "present") endHeart();
+    if (!live) endHeart();
     if (r === "interview" || r === "present") {
       if (r === "interview") state.panel = "none";
       if (r === "present") state.phase = "talk";
@@ -1372,7 +1428,9 @@
     // on a direct page load it fails quietly and "Read again" still works.
     if (r === "interview") { ensureSession(); ANS.mode = "idle"; ANS.note = ""; loadStt(); }
     if (r === "present") { state.session = null; PRES.talk = ""; STT.finals = []; STT.partial = ""; ANS.mode = "idle"; ANS.note = ""; loadStt(); }
-    if (r === "interview" || r === "present") enterWaitingRoom();
+    if (r === "prep") { PREP.restDone = false; PREP.handoff = false; ANS.mode = "idle"; loadStt(); fetchQuestions(); enterWaitingRoom(); }
+    else if (r === "interview" && PREP.handoff) { PREP.handoff = false; afterRest(); }   // resting heart rate already measured
+    else if (r === "interview" || r === "present") enterWaitingRoom();
   }
 
   // ---------- camera ----------
@@ -1644,7 +1702,7 @@
     HR.status = "rest"; HR.readings = []; HR.restStart = performance.now(); HR.faceSeen = false;
     render();
     startExpression();
-    if (state.form.relax && coach && where === "interview") coach.prepareMusic();   // no music prompt while presenting
+    if (state.form.relax && coach && (where === "interview" || where === "prep")) coach.prepareMusic();   // no music prompt while presenting
     HR.restTimer = setInterval(() => {
       const sec = (performance.now() - HR.restStart) / 1000;
       if (sec >= REST.maxSec || (sec >= REST.minSec && HR.readings.length >= REST.minReadings)) finishRest(true);
@@ -1662,6 +1720,7 @@
   // After the waiting room: start recording; the interviewer reads the first question, or the presentation timer starts.
   function afterRest() {
     const r = route();
+    if (r === "prep") { PREP.restDone = true; paintPrep(); prepMaybeGo(); return; }
     if (r !== "interview" && r !== "present") return;
     startRecording();
     if (r === "interview") speakFirst();
