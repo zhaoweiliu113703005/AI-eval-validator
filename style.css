@@ -738,4 +738,14 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .prep-cam { flex: 1 1 320px; max-width: 400px; min-width: 0; }
 .prep-cam .cam { height: auto; aspect-ratio: 16 / 9; }
 .prep-row .prep-card { flex: 1 1 300px; max-width: 400px; }
-.prep-tip { margin-top: 10px; font-size: 19px; font-weight: 600; line-height: 1.5; color: var(--ink); max-width: 560px; }
+.prep-tip { margin-top: 12px; padding: 14px 24px; font-size: 19px; font-weight: 600; line-height: 1.5; color: var(--ink); max-width: 600px;
+  background: var(--accent-soft); border: 1.5px solid var(--accent-ring); border-radius: 14px; }
+/* transcript header with the microphone level bar */
+.tx-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mic-level { flex: none; width: 72px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.mic-level i { display: block; height: 100%; background: var(--ok); transform-origin: left center; transform: scaleX(0.03); transition: transform 0.12s linear; }
+/* "End and see report" at the bottom of the practice pages */
+.end-row { display: flex; justify-content: center; margin-top: 24px; }
+.end-row .btn { min-width: 220px; justify-content: center; }
+/* setup: the choices that apply to both modes, under the mode-specific fields */
+.setup-opts { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; margin-top: 4px; border-top: 1px solid var(--line-soft); }

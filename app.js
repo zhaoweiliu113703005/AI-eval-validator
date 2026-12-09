@@ -72,7 +72,7 @@
       prepStt: "語音辨識模型", prepSttWait: "下載中 {p}%（第一次約 200 MB）", prepSttDone: "已就緒", prepSttFail: "無法使用，面試時改用打字作答",
       prepTip: "請自然坐好、臉在畫面中、頭部不要動，慢慢呼吸。", prepSkip: "跳過心率量測", prepBack: "返回設定", prepWaitQ: "心率量好了，題目還在準備，好了會自動開始。",
       hrRest: "量測中", hrCalm: "bpm・平靜時 {b}", hrWeak: "訊號不足，請靠近鏡頭、光線充足", hrNoBase: "bpm・沒有量到平靜心率",
-      musicElapsed: "已播放", volume: "音量", stopMusic: "停止音樂", showAlert: "顯示緊張提示（展示用）",
+      musicElapsed: "已播放", volume: "音量", stopMusic: "停止音樂",
       liveTitle: "即時分析", tension: "綜合緊張程度", high: "偏高", tensionNote: "綜合表情、心率與聲音，和你暖身時的狀態比較",
       metrics: [["眼神接觸", "72%", "看鏡頭的時間比例", 0], ["表情", "緊繃", "表情辨識 CNN", 1], ["心率", "96", "bpm・暖身時 78", 1], ["語速", "偏快", "每分鐘 268 字", 1]],
       expr: { loading: "載入表情模型中…", fail: "表情模型載入失敗", noFace: "找不到臉，請面向鏡頭", warm: "暖身中，建立基準", levels: ["放鬆", "略緊繃", "緊繃"],
@@ -117,7 +117,7 @@
       presEnd: "問題就到這裡，謝謝你的報告。", profName: "AI 教授",
       ansStart: "開始作答", ansDone: "完成作答", ansThinking: "面試官思考中…", ansSpeaking: "面試官說話中…",
       ansListening: "聆聽中：說完請按「完成作答」", ansEmpty: "沒有聽到回答，請再說一次。", txIdle: "面試官唸完題目後會開始聆聽，你說的話會即時出現在這裡。",
-      sttLoading: "語音辨識模型下載中 {p}%（第一次約 200 MB，之後瀏覽器會記住）", sttFail: "語音辨識無法使用，請直接打字作答。", typePh: "在這裡輸入你的回答",
+      sttLoading: "語音辨識模型下載中 {p}%（第一次約 200 MB，之後瀏覽器會記住）", sttFail: "語音辨識無法使用，請直接打字作答。", micLevel: "麥克風音量", typePh: "在這裡輸入你的回答",
       micFail: "無法使用麥克風，請檢查瀏覽器權限；也可以直接打字作答。", followLabel: "第 {n} 題・追問",
       ivEnd: "今天的面試就到這裡，謝謝你。", ended: "面試結束，辛苦了！", toReport: "看回饋報告",
       aiLoading: "AI 正在依你的回答評分、寫逐題回饋，大約 10 到 30 秒…", aiFail: "AI 回饋暫時無法產生（{r}），下面顯示的是範例。",
@@ -214,7 +214,7 @@
       prepStt: "Speech recognition model", prepSttWait: "Downloading {p}% (about 200 MB the first time)", prepSttDone: "Ready", prepSttFail: "Unavailable; you can type your answers",
       prepTip: "Sit naturally, keep your face in view and your head still, and breathe slowly.", prepSkip: "Skip the heart-rate check", prepBack: "Back to setup", prepWaitQ: "Heart rate done. The questions are still coming; the interview starts as soon as they are ready.",
       hrRest: "Measuring", hrCalm: "bpm · resting {b}", hrWeak: "Weak signal: move closer, add light", hrNoBase: "bpm · no resting rate",
-      musicElapsed: "Playing for", volume: "Volume", stopMusic: "Stop music", showAlert: "Show nervousness alert (demo)",
+      musicElapsed: "Playing for", volume: "Volume", stopMusic: "Stop music",
       liveTitle: "Live analysis", tension: "Overall nervousness", high: "High", tensionNote: "Combines expression, heart rate, and voice, compared with your warm-up",
       metrics: [["Eye contact", "72%", "Time looking at camera", 0], ["Expression", "Tense", "Expression CNN", 1], ["Heart rate", "96", "bpm · warm-up 78", 1], ["Pace", "Fast", "162 words per min", 1]],
       expr: { loading: "Loading expression model…", fail: "Couldn’t load the expression model", noFace: "No face found. Face the camera.", warm: "Warming up", levels: ["Relaxed", "A bit tense", "Tense"],
@@ -259,7 +259,7 @@
       presEnd: "That’s all my questions. Thank you for your presentation.", profName: "AI professor",
       ansStart: "Start answering", ansDone: "Done answering", ansThinking: "The interviewer is thinking…", ansSpeaking: "The interviewer is speaking…",
       ansListening: "Listening: press “Done answering” when you finish", ansEmpty: "I didn’t catch an answer. Please try again.", txIdle: "After the interviewer reads the question, it starts listening and your words appear here live.",
-      sttLoading: "Downloading the speech model {p}% (about 200 MB the first time; the browser keeps it)", sttFail: "Speech recognition isn’t available. Please type your answer.", typePh: "Type your answer here",
+      sttLoading: "Downloading the speech model {p}% (about 200 MB the first time; the browser keeps it)", sttFail: "Speech recognition isn’t available. Please type your answer.", micLevel: "Microphone level", typePh: "Type your answer here",
       micFail: "Couldn’t use the microphone. Check browser permissions, or type your answer.", followLabel: "Question {n} · Follow-up",
       ivEnd: "That’s all for today’s interview. Thank you.", ended: "Interview finished. Well done!", toReport: "See feedback report",
       aiLoading: "The AI is scoring your answers and writing feedback, about 10 to 30 seconds…", aiFail: "AI feedback isn’t available right now ({r}). A sample is shown below.",
@@ -777,15 +777,17 @@
               </div>
               <div class="field"><span id="qcountLabel">${esc(t.qcount)}</span>${seg("qcount", [[2, 2], [3, 3], [4, 4]], f.qcount, "qcountLabel")}</div>
             `}
+            <div class="setup-opts">
+              <div class="field"><span id="speakLangLabel">${esc(t.speakLang)}</span>${seg("speakLang", [["zh", "中文"], ["en", "English"]], lang, "speakLangLabel")}<span class="note field-hint">${esc(t.speakLangHint)}</span></div>
+              ${isI ? `<label class="check"><input type="checkbox" data-field="relax"${f.relax ? " checked" : ""}><span>${esc(t.relaxOpt)}</span></label>` : ""}
+            </div>
           </section>
         </div>
         <aside class="card setup-side">
-          <div class="field"><span id="speakLangLabel">${esc(t.speakLang)}</span>${seg("speakLang", [["zh", "中文"], ["en", "English"]], lang, "speakLangLabel")}<span class="note field-hint">${esc(t.speakLangHint)}</span></div>
           <div class="field">
             <span>${esc(t.analysis)}</span>
             <div class="chips sensor-chips">${t.sensors.map((x, i) => `<span class="sensor-chip" title="${esc(x[1])}">${icon(SENSOR_ICONS[i], 15)}${esc(x[0])}</span>`).join("")}</div>
           </div>
-          <label class="check"><input type="checkbox" data-field="relax"${f.relax ? " checked" : ""}><span>${esc(t.relaxOpt)}</span></label>
           <p class="privacy privacy-short" title="${esc(t.privacy)}">${lockIcon}<span>${esc(t.local)}</span></p>
           ${isI ? `<div class="ready" id="readyList">${readyList()}</div>` : ""}
           ${isI ? `<button type="button" class="btn primary big start-btn" data-action="start"><span class="start-label">${esc(t.startI)}</span>${arrowIcon}</button>`
@@ -826,12 +828,11 @@
           </div>
           <div><button type="button" class="btn small" data-action="dismiss">${esc(t.stopMusic)}</button></div>
         </div>` :
-      `<button type="button" class="btn small" data-action="showAlert">${esc(t.showAlert)}</button>`;
+      "";
     return `
     <div class="wrap" style="padding-top:24px">
       <div class="page-head">
         <div class="pills">${t.steps.map((s, i) => `<span class="pill ${i < cq.stage - 1 ? "done" : i === cq.stage - 1 ? "now" : ""}">${i + 1} ${esc(s)}</span>`).join("")}</div>
-        <a class="btn small" href="#report">${esc(t.end)}</a>
       </div>
       <div class="row">
         <section class="col-main">
@@ -856,6 +857,7 @@
           </div>
         </aside>
       </div>
+      <div class="end-row"><a class="btn primary" href="#report">${esc(t.end)}</a></div>
       <p class="demo-flag">${esc(t.demo)}</p>
     </div>`;
   }
@@ -866,7 +868,6 @@
     <div class="wrap" style="padding-top:24px">
       <div class="page-head">
         <div class="pills"><span class="pill ${talk ? "now" : "done"}">1 ${esc(t.phase1)}</span><span class="pill ${talk ? "" : "now"}">2 ${esc(t.phase2)}</span></div>
-        <a class="btn small" href="#report">${esc(t.end)}</a>
       </div>
       <div class="row">
         <section class="col-main">
@@ -897,6 +898,7 @@
           </div>
         </aside>
       </div>
+      <div class="end-row"><a class="btn primary" href="#report">${esc(t.end)}</a></div>
       <p class="demo-flag">${esc(t.demo)}</p>
     </div>`;
   }
@@ -1884,20 +1886,37 @@
       const lv = paceLevel(pace), label = `${t.paceNames[lv]}・${pace} ${t.paceUnit}`;
       setTile("mPace", t.paceNames[lv], `${pace} ${t.paceUnit}`, lv !== 1); setTile("pPace", label);
     }
-    // nervousness: average of how far heart rate and expression are above this user's own calm level
-    const parts = [];
-    if (HR.hr !== null && HR.baseline) parts.push(Math.min(1, Math.max(0, (HR.hr / HR.baseline - 1) / 0.25)));
-    if (expr.status === "live" && expr.face && expr.probs && expr.baseline !== null) parts.push(Math.min(1, Math.max(0, (negativeShare(expr.probs) - expr.baseline) / 0.25)));
+    const pct = tensePct();
     const bar = $("tenseBar"), lvl = $("tenseLvl");
-    if (bar && parts.length) {
-      const pct = Math.round((100 * parts.reduce((a, b) => a + b, 0)) / parts.length);
+    if (bar && pct !== null) {
       bar.style.width = Math.max(4, pct) + "%";
       const k = pct < 34 ? 0 : pct < 67 ? 1 : 2;
       lvl.textContent = t.levelNames[k];
       lvl.style.color = k === 2 ? "var(--warn)" : "var(--ink-2)";
     }
   }
-  setInterval(() => { if (route() === "interview" || route() === "present") paintSpeech(); }, 1000);
+  // nervousness 0..100: average of how far heart rate and expression are above this user's own calm level
+  function tensePct() {
+    const parts = [];
+    if (HR.hr !== null && HR.baseline) parts.push(Math.min(1, Math.max(0, (HR.hr / HR.baseline - 1) / 0.25)));
+    if (expr.status === "live" && expr.face && expr.probs && expr.baseline !== null) parts.push(Math.min(1, Math.max(0, (negativeShare(expr.probs) - expr.baseline) / 0.25)));
+    return parts.length ? Math.round((100 * parts.reduce((a, b) => a + b, 0)) / parts.length) : null;
+  }
+  // The nervousness prompt also appears when the combined level stays "high" for HIGH_SEC seconds
+  // (e.g. the face looks tense while the heart rate is not readable). Checked once a second.
+  function checkTense() {
+    if (!state.form.relax || state.panel !== "none" || route() !== "interview" || HR.quietQ === questionNo()) { HR.tenseHigh = 0; return; }
+    const pct = tensePct();
+    if (pct === null) return;
+    HR.tenseHigh = pct >= 67 ? (HR.tenseHigh || 0) + 1 : 0;
+    if (HR.tenseHigh >= HIGH_SEC) {
+      HR.tenseHigh = 0;
+      HR.alertPct = HR.hr !== null && HR.baseline && HR.hr > HR.baseline ? Math.round((HR.hr / HR.baseline - 1) * 100) : 0;
+      state.panel = "alert";
+      render();
+    }
+  }
+  setInterval(() => { if (route() === "interview" || route() === "present") { paintSpeech(); checkTense(); } }, 1000);
 
   // ---------- speech to text: sherpa-onnx streaming Zipformer (zh + en), run in the browser ----------
   // Microphone -> 16 kHz -> recognizer -> live text; OpenCC turns Simplified into Taiwan Traditional.
@@ -1975,12 +1994,18 @@
   // Microphone audio -> the worker; its results come back in onSttResult
   function onMicAudio(e) {
     if (!STT.on || !STT.worker) return;
-    const samples = downsample(new Float32Array(e.inputBuffer.getChannelData(0)), STT.ctx.sampleRate);
+    const raw = e.inputBuffer.getChannelData(0);
+    let sum = 0;
+    for (let i = 0; i < raw.length; i += 4) sum += raw[i] * raw[i];
+    STT.level = Math.min(1, Math.sqrt(sum / (raw.length / 4)) * 8);   // rough loudness 0..1 for the level bar
+    const lvl = $("micLvl");
+    if (lvl) lvl.style.transform = `scaleX(${Math.max(0.03, STT.level)})`;
+    const samples = downsample(new Float32Array(raw), STT.ctx.sampleRate);
     STT.worker.postMessage({ type: "audio", samples, rate: STT_RATE, gen: STT.gen }, [samples.buffer]);
   }
   function onSttResult(m) {
     if (!STT.on || m.gen !== STT.gen) return;   // a late result for an answer that is already finished
-    if (m.text) STT.partial = m.text;
+    if (m.text) { STT.partial = m.text; if (ANS.note === t.ansEmpty || ANS.note === t.presNoTalk) ANS.note = ""; }
     if (m.endpoint) {
       if (STT.partial) STT.finals.push(STT.partial);
       STT.partial = "";
@@ -2004,6 +2029,7 @@
     try { STT.ctx = new AudioContext({ sampleRate: STT_RATE }); } catch (e) { STT.ctx = new AudioContext(); }
     try { STT.src = STT.ctx.createMediaStreamSource(STT.mic); }
     catch (e) { await STT.ctx.close(); STT.ctx = new AudioContext(); STT.src = STT.ctx.createMediaStreamSource(STT.mic); }
+    if (STT.ctx.state === "suspended") STT.ctx.resume().catch(() => {});
     STT.proc = STT.ctx.createScriptProcessor(4096, 1, 1);
     STT.proc.onaudioprocess = onMicAudio;
     STT.src.connect(STT.proc);
@@ -2092,7 +2118,11 @@
     if (box) ANS.typed = box.value;
     stopListening();
     const text = (STT.status === "ready" && !ANS.typed.trim() ? heardText() : ANS.typed || heardText()).trim();
-    if (!text) { ANS.note = t.ansEmpty; ANS.mode = "idle"; render(); return; }
+    if (!text) {   // nothing heard: say so and listen again right away
+      ANS.mode = "idle";
+      startListening().then(() => { ANS.note = t.ansEmpty; paintTx(); });
+      return;
+    }
     const q = ses.questions[ses.idx];
     const qid = ses.follow ? `${q.id}-f${ses.used}` : q.id;
     if (route() === "present") return presentNext(ses, q, text);
@@ -2138,7 +2168,7 @@
   function transcriptBox(title) {
     return STT.status === "fail" && (ANS.mode === "listening" || ANS.mode === "idle")
       ? `<textarea id="typedAnswer" class="tx-type" rows="4" placeholder="${esc(t.typePh)}">${esc(ANS.typed)}</textarea>`
-      : `<div class="tx" id="liveTx" aria-live="polite"><span class="muted" style="display:block">${esc(title)}</span><span id="txText"></span></div>`;
+      : `<div class="tx" id="liveTx" aria-live="polite"><span class="tx-head"><span class="muted">${esc(title)}</span>${STT.on ? `<span class="mic-level" title="${esc(t.micLevel)}" aria-hidden="true"><i id="micLvl"></i></span>` : ""}</span><span id="txText"></span></div>`;
   }
   // The answer card under the question: live transcript (or a text box) and the buttons for the current step
   function answerBlock() {
@@ -2285,7 +2315,6 @@
       if (state.panel === "alert") HR.quietQ = questionNo();
       stopMusic(); state.panel = "none"; HR.alertPct = 0; render();
     }
-    else if (a === "showAlert") { HR.alertPct = 0; state.panel = "alert"; render(); }
     else if (a === "skipRest") finishRest(true);
     else if (a === "toQa") presentDone();
     else if (a === "toTalk") {   // present again: clear the talk and the questions
