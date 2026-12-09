@@ -7,7 +7,7 @@
 // position, job description and resume. Without it (or if Agnes fails) sample questions are returned,
 // so the interview always starts. API keys live only here (env), never in the front end.
 
-import { chat, parseJson, persona, fileText, json } from "./agnes.js";
+import { chat, parseJson, persona, fileText, errorReason, json } from "./agnes.js";
 
 const MOCK = {
   zh: (job) => [
@@ -108,6 +108,6 @@ export async function onRequestPost({ request, env }) {
     });
   } catch (e) {
     console.error("start:", e.message);
-    return sample({ ai_error: true, notes });
+    return sample({ ai_error: true, ai_reason: errorReason(e), notes });
   }
 }

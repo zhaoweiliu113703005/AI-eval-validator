@@ -7,9 +7,9 @@ export const MODEL = "agnes-3.0-flash";
 
 /** One chat call. Retries twice when Agnes is busy (429 / 5xx). Returns the reply text. */
 export async function chat(env, system, user, { maxTokens = 600, timeoutMs = 45000 } = {}) {
-  let last = null;
+  let last = null, wait = 0;
   for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt) await new Promise((r) => setTimeout(r, 1500 * attempt));
+    if (attempt) await new Promise((r) => setTimeout(r, wait));
     let res;
     try {
       res = await fetch(CHAT_URL, {
@@ -31,10 +31,22 @@ export async function chat(env, system, user, { maxTokens = 600, timeoutMs = 450
       if (typeof text === "string" && text.trim()) return text;
       throw new Error("Agnes returned an empty reply");
     }
-    last = new Error(`Agnes HTTP ${res.status}`);
+    // keep only Agnes's short error code (e.g. rate_limit_exceeded), never the request or the key
+    let code = "";
+    try { const e = JSON.parse(await res.text()).error; code = String((e && (e.code || e.type)) || ""); } catch { /* not JSON */ }
+    last = new Error(`Agnes HTTP ${res.status}${code ? " " + code.replace(/[^\w.-]/g, "").slice(0, 40) : ""}`);
     if (res.status !== 429 && res.status < 500) break;   // a wrong key or bad request will not get better
+    const after = Number(res.headers.get("retry-after"));   // seconds Agnes asks us to wait
+    wait = Number.isFinite(after) && after > 0 ? Math.min(after, 20) * 1000 : 2000 * (attempt + 1);
   }
   throw last;
+}
+
+/** Short reason for the browser and the logs, e.g. "agnes_http_429_rate_limit_exceeded" / "bad_json". */
+export function errorReason(e) {
+  if (e instanceof SyntaxError) return "bad_json";
+  const m = /^Agnes HTTP (\d+)(?: (\S+))?/.exec((e && e.message) || "");
+  return m ? `agnes_http_${m[1]}${m[2] ? "_" + m[2] : ""}` : "agnes_unreachable";
 }
 
 /** The model is asked for JSON; tolerate code fences or a few words around it. Throws when there is none. */

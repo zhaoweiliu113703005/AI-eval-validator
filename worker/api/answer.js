@@ -20,7 +20,7 @@
 // At most ONE follow-up per question. The limit is enforced here in code, never left to the model.
 // Mock mode (no AI key yet): one follow-up per question, then moves on; ends after the last question.
 
-import { chat, parseJson, persona, json } from "./agnes.js";
+import { chat, parseJson, persona, errorReason, json } from "./agnes.js";
 
 const MAX_FOLLOW_UPS = 1;
 const FOLLOW_UP = {
@@ -129,7 +129,7 @@ export async function onRequestPost({ request, env }) {
   } catch (e) {
     // no usable reply: never risk a broken follow-up, just move on
     console.error("answer:", e.message);
-    return answer("next", ACK[lang], { ai_error: true, tone: "neutral", expression: "neutral" });
+    return answer("next", ACK[lang], { ai_error: true, ai_reason: errorReason(e), tone: "neutral", expression: "neutral" });
   }
   let overridden = false;
   if (d.decision === "follow_up" && (capped || !d.text)) {   // hard limit: never trust the model on this

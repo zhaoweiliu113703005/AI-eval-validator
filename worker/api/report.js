@@ -13,7 +13,7 @@
 //
 // Mock mode (no AI key yet): returns a fixed sample so the report page can be wired up.
 
-import { chat, parseJson, persona, json } from "./agnes.js";
+import { chat, parseJson, persona, errorReason, json } from "./agnes.js";
 
 const RULES = {
   zh: `你要替這場模擬面試寫回饋報告。每一題都要評分並給具體建議。
@@ -114,13 +114,12 @@ export async function onRequestPost({ request, env }) {
   let out = null, why = "";
   for (let attempt = 0; attempt < 2 && !out; attempt++) {
     try {
-      out = parseJson(await chat(env, system, attempt ? user + again : user, { maxTokens: 3000, timeoutMs: 90000 }));
+      out = parseJson(await chat(env, system, attempt ? user + again : user, { maxTokens: Math.min(3000, 400 + 450 * items.length), timeoutMs: 90000 }));
     } catch (e) {
       console.error("report:", e.message);
       // short reason for the browser (never the key or the model's text)
-      why = /^Agnes HTTP \d+/.test(e.message) ? e.message.match(/^Agnes HTTP \d+/)[0].replace("Agnes HTTP ", "agnes_http_")
-        : e instanceof SyntaxError ? "bad_json" : "agnes_unreachable";
-      if (why.startsWith("agnes_http_4") && why !== "agnes_http_429") break;   // retrying will not help
+      why = errorReason(e);
+      if (why !== "bad_json") break;   // only a broken JSON reply is worth asking again (chat() already retried when busy)
     }
   }
   if (!out) return json({ error: "AI feedback is not available right now", reason: why }, 502);
