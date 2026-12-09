@@ -738,3 +738,4 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .prep-cam { flex: 1 1 320px; max-width: 400px; min-width: 0; }
 .prep-cam .cam { height: auto; aspect-ratio: 16 / 9; }
 .prep-row .prep-card { flex: 1 1 300px; max-width: 400px; }
+.prep-tip { margin-top: 10px; font-size: 19px; font-weight: 600; line-height: 1.5; color: var(--ink); max-width: 560px; }

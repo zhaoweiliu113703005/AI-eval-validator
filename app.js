@@ -515,6 +515,7 @@
         <div class="pt-ring big" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="pt-track" cx="32" cy="32" r="29"/><circle class="pt-fill" id="restRing" cx="32" cy="32" r="29" pathLength="100"/></svg><b id="restSec">…</b></div>
         <b class="prep-hero-title">${esc(t.prepHr)}</b>
         <span class="muted" id="restLeft"></span>
+        <p class="prep-tip" id="prepNote">${esc(t.prepTip)}</p>
       </div>
       <div class="prep-row">
         <div class="prep-cam">${camBlock(false, true)}</div>
@@ -522,7 +523,6 @@
           <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepQ)}</b><span class="muted" id="prepQ"></span></div></div>
           <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepHr)}</b><span class="muted" id="prepHr"></span></div></div>
           <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepStt)}</b><span class="muted" id="prepStt"></span></div></div>
-          <p class="note" id="prepNote">${esc(t.prepTip)}</p>
           <div class="acts">${resting ? `<button type="button" class="btn small" data-action="skipRest">${esc(t.prepSkip)}</button>` : ""}<a class="btn small" href="#setup">${esc(t.prepBack)}</a></div>
         </div>
       </div>
