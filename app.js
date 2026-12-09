@@ -44,7 +44,7 @@
       errType: "只支援 PDF、Word（.docx）、TXT、Markdown（.md）、JPG、PNG。舊版 .doc 請先另存成 .docx。", errBig: "檔案超過 10 MB。",
       resume: "你的履歷", resumePh: "貼上學歷、實習、社團、競賽經歷，面試官會從這裡挑題目深入追問。",
       course: "課程與報告主題", coursePh: "例：深度學習概論／期中專題報告", upload: "上傳簡報", uploadHint: "支援 .pptx、.pdf，AI 會依內容提問",
-      qcount: "報告後提問數", speakLang: "練習語言", speakLangHint: "回饋報告也會使用這個語言。",
+      qcount: "報告後提問數", speakLang: "練習語言",
       step3: "3　分析項目", relaxOpt: "偵測到我很緊張時，提示我可以一邊回答、一邊播放依心率調整的音樂（需戴耳機）",
       privacy: "鏡頭畫面只在你的瀏覽器裡分析，不會上傳；只有你上傳的檔案和文字（履歷、職缺說明、逐字稿）會送給 AI 出題與評分。",
       startI: "開始模擬面試", startP: "開始報告練習", starting: "正在準備題目…", qLabel: "第 {n} 題",
@@ -186,7 +186,7 @@
       errType: "Only PDF, Word (.docx), TXT, Markdown (.md), JPG, and PNG are supported. Save old .doc files as .docx first.", errBig: "The file is larger than 10 MB.",
       resume: "Your resume", resumePh: "Paste your education, internships, clubs, and competitions. The interviewer will pick from these.",
       course: "Course and topic", coursePh: "e.g. Intro to Deep Learning / Midterm project", upload: "Upload slides", uploadHint: ".pptx or .pdf; the AI asks questions based on them",
-      qcount: "Questions after presentation", speakLang: "Practice language", speakLangHint: "Your feedback report will be in this language too.",
+      qcount: "Questions after presentation", speakLang: "Practice language",
       step3: "3　Analysis", relaxOpt: "When I seem very nervous, offer music that adjusts to my heart rate while I keep answering (headphones needed)",
       privacy: "Camera video is analyzed only in your browser and never uploaded. Only your uploaded files and text (resume, job description, transcript) are sent to the AI for questions and scoring.",
       startI: "Start mock interview", startP: "Start presentation practice", starting: "Preparing questions…", qLabel: "Question {n}",
@@ -778,7 +778,7 @@
               <div class="field"><span id="qcountLabel">${esc(t.qcount)}</span>${seg("qcount", [[2, 2], [3, 3], [4, 4]], f.qcount, "qcountLabel")}</div>
             `}
             <div class="setup-opts">
-              <div class="field"><span id="speakLangLabel">${esc(t.speakLang)}</span>${seg("speakLang", [["zh", "中文"], ["en", "English"]], lang, "speakLangLabel")}<span class="note field-hint">${esc(t.speakLangHint)}</span></div>
+              <div class="field"><span id="speakLangLabel">${esc(t.speakLang)}</span>${seg("speakLang", [["zh", "中文"], ["en", "English"]], lang, "speakLangLabel")}</div>
               ${isI ? `<label class="check"><input type="checkbox" data-field="relax"${f.relax ? " checked" : ""}><span>${esc(t.relaxOpt)}</span></label>` : ""}
             </div>
           </section>
@@ -1287,10 +1287,10 @@
           metrics.tense_pct = (100 * faces.filter((x) => x[1] - run.exprBase > 0.08).length) / faces.length;
         }
       }
-      const f = state.form, shown = I18N[practiceLang()].tracks[f.track][1];
+      const f = state.form, shown = I18N[state.lang].tracks[f.track][1];   // report in the website language
       fetch("api/report", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: ses.id, lang: practiceLang(), track: I18N.en.tracks[f.track][0],
+        body: JSON.stringify({ session_id: ses.id, lang: state.lang, track: I18N.en.tracks[f.track][0],
           mode: ses.kind || (run ? run.kind : "interview"), course: f.course || "", talk: PRES.talk.slice(0, 3000),
           job_label: f.job < shown.length ? shown[f.job] : "", answers: ses.answers, metrics }),
       })
