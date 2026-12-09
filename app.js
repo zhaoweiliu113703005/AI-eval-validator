@@ -480,11 +480,16 @@
   function paintPrep() {
     const q = $("prepQ"), hr = $("prepHr"), st = $("prepStt");
     if (!q) return;
-    const set = (el, text, done) => { el.textContent = text; el.closest(".prep-step").classList.toggle("done", !!done); };
+    const set = (el, text, done, off) => {
+      el.textContent = text;
+      const step = el.closest(".prep-step");
+      step.classList.toggle("done", !!done);
+      step.classList.toggle("off", !!off);   // unavailable: stop the spinner
+    };
     set(q, PREP.q !== "done" ? t.prepQWait : (PREP.sample ? t.prepQSample : t.prepQDone).replace("{n}", PREP.n), PREP.q === "done");
     set(hr, PREP.restDone ? (HR.baseline ? t.prepHrDone.replace("{b}", Math.round(HR.baseline)) : t.prepHrNone)
       : HR.status === "rest" ? "" : t.prepCam, PREP.restDone);
-    set(st, STT.status === "ready" ? t.prepSttDone : STT.status === "fail" ? t.prepSttFail : t.prepSttWait.replace("{p}", STT.pct), STT.status === "ready");
+    set(st, STT.status === "ready" ? t.prepSttDone : STT.status === "fail" ? t.prepSttFail : t.prepSttWait.replace("{p}", STT.pct), STT.status === "ready", STT.status === "fail");
     const note = $("prepNote");
     if (note) note.textContent = PREP.restDone && PREP.q !== "done" ? t.prepWaitQ : t.prepTip;
   }
@@ -504,7 +509,7 @@
           <div class="card stack prep-card" role="status">
             <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepQ)}</b><span class="muted" id="prepQ"></span></div></div>
             <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepHr)}</b><span class="muted" id="prepHr"></span>
-              ${resting ? `<div class="meter"><div id="restBar" style="width:0%"></div></div><span class="muted" id="restLeft"></span>` : ""}</div></div>
+              ${resting ? `<div class="prep-timer"><div class="pt-ring" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="pt-track" cx="32" cy="32" r="28"/><circle class="pt-fill" id="restRing" cx="32" cy="32" r="28" pathLength="100"/></svg><b id="restSec">${REST.minSec}</b></div><span class="muted" id="restLeft"></span></div>` : ""}</div></div>
             <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepStt)}</b><span class="muted" id="prepStt"></span></div></div>
             <p class="note" id="prepNote">${esc(t.prepTip)}</p>
             <div class="acts">${resting ? `<button type="button" class="btn small" data-action="skipRest">${esc(t.prepSkip)}</button>` : ""}<a class="btn small" href="#setup">${esc(t.prepBack)}</a></div>
@@ -1779,10 +1784,15 @@
   }
 
   function paintRest() {
-    const bar = $("restBar"), left = $("restLeft");
-    if (!bar || HR.status !== "rest") return;
+    const bar = $("restBar"), ring = $("restRing"), left = $("restLeft");
+    if ((!bar && !ring) || HR.status !== "rest") return;
     const sec = (performance.now() - HR.restStart) / 1000;
-    bar.style.width = Math.min(100, (sec / REST.minSec) * 100) + "%";
+    const pct = Math.min(100, (sec / REST.minSec) * 100);
+    if (bar) bar.style.width = pct + "%";
+    if (ring) {   // countdown ring on the preparation page: fills up over 30 s, seconds left in the middle
+      ring.style.strokeDashoffset = 100 - pct;
+      $("restSec").textContent = sec < REST.minSec ? Math.ceil(REST.minSec - sec) : "…";
+    }
     left.textContent = !HR.faceSeen && sec > 5 ? t.restFace
       : sec < REST.minSec ? t.restLeft.replace("{n}", Math.ceil(REST.minSec - sec)) : t.restMore;
   }
