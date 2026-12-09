@@ -464,6 +464,14 @@
     paintPrep();
     prepMaybeGo();
   }
+  // Ask for the microphone here, so the browser's permission prompt does not interrupt the first answer.
+  // The stream is closed right away; the answer opens its own.
+  function askMic() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    navigator.mediaDevices.getUserMedia({ audio: true })
+      .then((s) => s.getTracks().forEach((tr) => tr.stop()))
+      .catch(() => { /* refused: the interview falls back to typing */ });
+  }
   function prepMaybeGo() {
     if (route() !== "prep" || PREP.q !== "done" || !PREP.restDone || PREP.handoff) return;
     PREP.handoff = true;   // the interview page takes the camera and the resting heart rate from here
@@ -486,9 +494,9 @@
     const resting = HR.status === "rest";
     return `
     <div class="wrap prep" style="padding-top:24px">
-      <div class="page-head">
-        <div><h1 class="page-title">${esc(t.prepTitle)}</h1><span class="muted" style="font-size:14px">${esc(t.prepSub)}</span></div>
-        <a class="btn small" href="#setup">${esc(t.prepBack)}</a>
+      <div class="prep-head">
+        <h1 class="page-title">${esc(t.prepTitle)}</h1>
+        <p class="muted">${esc(t.prepSub)}</p>
       </div>
       <div class="row">
         <section class="col-main">${camBlock(false, true)}</section>
@@ -499,7 +507,7 @@
               ${resting ? `<div class="meter"><div id="restBar" style="width:0%"></div></div><span class="muted" id="restLeft"></span>` : ""}</div></div>
             <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepStt)}</b><span class="muted" id="prepStt"></span></div></div>
             <p class="note" id="prepNote">${esc(t.prepTip)}</p>
-            ${resting ? `<div><button type="button" class="btn small" data-action="skipRest">${esc(t.prepSkip)}</button></div>` : ""}
+            <div class="acts">${resting ? `<button type="button" class="btn small" data-action="skipRest">${esc(t.prepSkip)}</button>` : ""}<a class="btn small" href="#setup">${esc(t.prepBack)}</a></div>
           </div>
         </aside>
       </div>
@@ -1428,7 +1436,7 @@
     // on a direct page load it fails quietly and "Read again" still works.
     if (r === "interview") { ensureSession(); ANS.mode = "idle"; ANS.note = ""; loadStt(); }
     if (r === "present") { state.session = null; PRES.talk = ""; STT.finals = []; STT.partial = ""; ANS.mode = "idle"; ANS.note = ""; loadStt(); }
-    if (r === "prep") { PREP.restDone = false; PREP.handoff = false; ANS.mode = "idle"; loadStt(); fetchQuestions(); enterWaitingRoom(); }
+    if (r === "prep") { PREP.restDone = false; PREP.handoff = false; ANS.mode = "idle"; loadStt(); fetchQuestions(); enterWaitingRoom(); askMic(); }
     else if (r === "interview" && PREP.handoff) { PREP.handoff = false; afterRest(); }   // resting heart rate already measured
     else if (r === "interview" || r === "present") enterWaitingRoom();
   }
@@ -1894,9 +1902,16 @@
       let w;
       try { w = new Worker("stt/stt-worker.js"); } catch (e) { reject(e); return; }
       STT.worker = w;
+      // no download progress for 60 s: give up and let the user type
+      let last = performance.now();
+      const stall = setInterval(() => {
+        if (STT.status !== "loading") clearInterval(stall);
+        else if (performance.now() - last > 60000) { clearInterval(stall); reject(new Error("speech model download stalled")); }
+      }, 5000);
       w.onmessage = (e) => {
         const m = e.data || {};
         if (m.type === "progress") {
+          last = performance.now();
           if (m.total) { STT.pct = Math.floor((m.loaded / m.total) * 100); paintTx(); }
         } else if (m.type === "ready") {
           STT.status = "ready";
