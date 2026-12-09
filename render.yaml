@@ -1,0 +1,25 @@
+# Render Blueprint for the AI music backend (server/, copied from the teammate's rppg-binaural project).
+# Only the Lyria real-time music runs here; the website and the interview API stay on Cloudflare.
+# Secrets are "sync: false": they are typed into the Render dashboard, never stored in GitHub.
+services:
+  - type: web
+    name: ai-coach-music
+    runtime: python
+    plan: free
+    region: singapore            # closest to Taiwan
+    buildCommand: pip install -r server/requirements.txt
+    startCommand: uvicorn app:app --app-dir server --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: CLOUD_MODE
+        value: "1"
+      - key: DAILY_LIMIT_MIN       # at most this many minutes of AI music per day
+        value: "60"
+      - key: GEMINI_API_KEY        # from Google AI Studio; paste it in the Render dashboard only
+        sync: false
+      - key: ACCESS_CODE           # any password; the same value goes into the Cloudflare secret MUSIC_ACCESS_CODE
+        sync: false
+      - key: ALLOWED_ORIGINS       # https://ai-eval-validator.ai-coach-nccu.workers.dev
+        sync: false

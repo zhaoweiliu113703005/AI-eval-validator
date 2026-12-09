@@ -1,0 +1,10 @@
+# Never commit keys, local Python environments or generated music
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+server/music_cache/
+.wrangler/
+node_modules/

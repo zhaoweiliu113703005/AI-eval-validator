@@ -9,3 +9,6 @@ wrangler.jsonc
 cnn
 tools
 README.md
+server
+render.yaml
+.gitignore

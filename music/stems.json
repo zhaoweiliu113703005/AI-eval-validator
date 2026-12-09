@@ -1,0 +1,14 @@
+{
+ "id": "20261112-142406",
+ "calm": "stem-20261112-142406-calm-mono.wav",
+ "focus": "stem-20261112-142406-focus-mono.wav",
+ "seconds": 120,
+ "bpm": 70,
+ "scale": "C_MAJOR_A_MINOR",
+ "prompt": "Calm ambient music with soft piano and warm synth pads, slow and gentle, relaxing, no drums",
+ "calm_prompt": "Very slow and sparse, soft sustained warm pads, gentle, deeply relaxing, peaceful",
+ "focus_prompt": "Steady gentle pulse, clear light piano, flowing and bright, attentive, focused",
+ "created": "2026-11-12T14:28:14",
+ "model": "models/lyria-realtime-exp",
+ "note": "網站內建素材（單聲道）：雲端後端睡著或連不上時使用"
+}

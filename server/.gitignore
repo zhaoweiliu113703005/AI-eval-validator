@@ -1,0 +1,5 @@
+# 金鑰、虛擬環境、生成的音樂都不要上傳
+.env
+.venv/
+__pycache__/
+music_cache/

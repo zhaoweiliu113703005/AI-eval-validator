@@ -15,10 +15,10 @@
       hcBarItems: [["眼神接觸", 72], ["回答結構", 81], ["語速穩定", 58], ["表情自然", 66], ["聲音清晰", 88]],
       hcScore: "綜合分數", hcCurve: "緊張程度", hcCurveMeta: "5 題",
       introFeat: [
-        ["模擬面試", "AI 面試官依你的履歷出題，回答太空泛會追問，每題最多 2 次。"],
+        ["模擬面試", "AI 面試官依你的履歷出題，回答有問題才追問，每題最多 1 次。"],
         ["課堂報告", "完整講完你的報告，AI 全程不打斷，結束後依內容提出 2–3 個問題。"],
         ["即時分析", "表情、眼神、心率與語速，和你暖身時的狀態比較，找出哪一題最緊張。"],
-        ["放鬆一下", "偵測到你很緊張時，可以選擇一邊回答、一邊在背景播放放鬆音樂。"],
+        ["放鬆一下", "偵測到你很緊張時，可以選擇一邊回答、一邊播放依心率自動調整的音樂與雙耳節拍。"],
         ["中英文都能練", "面試官的提問、追問和回饋報告都支援中文與英文，選好練習語言就能開始。"]
       ],
       title: "設定這次練習",
@@ -38,14 +38,14 @@
       jd: "職缺說明（選填）", jdPh: "貼上職缺的工作內容、條件要求與加分條件。",
       jdHint: "貼了之後，AI 會挑出這個職缺最重視的能力來出題與評分；沒貼就依領域和職缺名稱出題。",
       modeLabel: "練習模式", modeShortI: "依履歷出題，回答不具體會追問", modeShortP: "完整講完報告，AI 再依內容提問",
-      analysis: "分析項目", ready: "準備清單", readyCam: "鏡頭與麥克風：開始後會請你允許", readyYes: "已提供", readyNo: "尚未提供",
+      analysis: "分析項目", ready: "準備清單", readyCam: "鏡頭與麥克風：開始後會請你允許", readyPhones: "請戴耳機：放鬆音樂和面試官的聲音才不會被麥克風收進去", readyYes: "已提供", readyNo: "尚未提供",
       uploadFile: "上傳檔案", fileTypes: "PDF、Word、TXT、MD、JPG、PNG・最大 10MB・也可以拖曳到上方",
       fileSent: "檔案會直接交給 AI 讀取；上面的文字框可以再補充說明。", removeFile: "移除檔案",
       errType: "只支援 PDF、Word（.docx）、TXT、Markdown（.md）、JPG、PNG。舊版 .doc 請先另存成 .docx。", errBig: "檔案超過 10 MB。",
       resume: "你的履歷", resumePh: "貼上學歷、實習、社團、競賽經歷，面試官會從這裡挑題目深入追問。",
       course: "課程與報告主題", coursePh: "例：深度學習概論／期中專題報告", upload: "上傳簡報", uploadHint: "支援 .pptx、.pdf，AI 會依內容提問",
       qcount: "報告後提問數", speakLang: "練習語言", speakLangHint: "回饋報告也會使用這個語言。",
-      step3: "3　分析項目", relaxOpt: "偵測到我很緊張時，提示我可以一邊回答、一邊播放放鬆音樂",
+      step3: "3　分析項目", relaxOpt: "偵測到我很緊張時，提示我可以一邊回答、一邊播放依心率調整的音樂（需戴耳機）",
       privacy: "鏡頭畫面只在你的瀏覽器裡分析，不會上傳；只有你上傳的檔案和文字（履歷、職缺說明、逐字稿）會送給 AI 出題與評分。",
       startI: "開始模擬面試", startP: "開始報告練習", starting: "正在準備題目…", qLabel: "第 {n} 題",
       sensors: [["表情辨識", "自訓練 CNN"], ["眼神接觸", "MediaPipe 臉部偵測"], ["心率偵測", "rPPG，只用鏡頭"], ["語音分析", "語速、贅字、緊張程度"]],
@@ -59,7 +59,14 @@
       stop: "停止作答", repeat: "再唸一次題目",
       alertTitle: "你好像有點緊張", alertBody: "心率比暖身時高出約 20%，聲音也偏急。要不要一邊回答，一邊在背景播放輕柔的放鬆音樂？",
       listen: "播放放鬆音樂", keepGoing: "不用了",
-      musicTitle: "放鬆音樂播放中", musicBody: "音樂會在背景輕輕播放，面試照常進行。系統會比較播放前後的心率，看看有沒有降下來。",
+      alertBodyHr: "心率比在等候室時高出約 {pct}%。要不要一邊回答，一邊在背景播放音樂？音樂會依你的心率自動調整。",
+      musicTitle: "閉環音樂播放中", musicBody: "音樂和雙耳節拍在背景播放，面試照常進行。每 5 秒依心率調整：心率偏高時放鬆，平穩後轉為專注。",
+      musicMode: "模式", modeRelax: "放鬆", modeFocus: "專注", beat: "雙耳節拍", musicSrc: "音樂",
+      musicSrcs: { connecting: "連線 AI 即時音樂中…", ai: "AI 即時生成（Lyria）", test: "測試音源", stems: "預先生成的 AI 音樂", library: "AI 音樂庫", offline: "程式合成音樂" },
+      musicFail: "音樂無法播放，請再試一次。",
+      restTitle: "等候室", restBody: "面試官馬上就來。請自然坐好、看著鏡頭、頭部不要動，正在量你平靜時的心率。",
+      restLeft: "還剩 {n} 秒", restMore: "訊號還不夠，再量一下（最多 60 秒）", restFace: "找不到臉，請面向鏡頭", restSkip: "跳過，直接開始",
+      hrRest: "量測中", hrCalm: "bpm・平靜時 {b}", hrWeak: "訊號不足，請靠近鏡頭、光線充足", hrNoBase: "bpm・沒有量到平靜心率",
       musicElapsed: "已播放", volume: "音量", stopMusic: "停止音樂", showAlert: "顯示緊張提示（展示用）",
       liveTitle: "即時分析", tension: "綜合緊張程度", high: "偏高", tensionNote: "綜合表情、心率與聲音，和你暖身時的狀態比較",
       metrics: [["眼神接觸", "72%", "看鏡頭的時間比例", 0], ["表情", "緊繃", "表情辨識 CNN", 1], ["心率", "96", "bpm・暖身時 78", 1], ["語速", "偏快", "每分鐘 268 字", 1]],
@@ -111,10 +118,10 @@
       hcBarItems: [["Eye contact", 72], ["Structure", 81], ["Steady pace", 58], ["Expression", 66], ["Clear voice", 88]],
       hcScore: "Overall score", hcCurve: "Nervousness", hcCurveMeta: "5 questions",
       introFeat: [
-        ["Mock interview", "An AI interviewer asks about your resume and follows up on vague answers, up to 2 times per question."],
+        ["Mock interview", "An AI interviewer asks about your resume and follows up only when an answer has a real gap, at most once per question."],
         ["Class presentation", "Give your full talk without interruption. The AI then asks 2–3 questions about your content."],
         ["Live analysis", "Expression, eye contact, heart rate, and pace, compared with your warm-up to find where you got nervous."],
-        ["Take a breath", "When you seem very nervous, you can play relaxing background music while you keep answering."],
+        ["Take a breath", "When you seem very nervous, you can play music and binaural beats that adjust to your heart rate while you keep answering."],
         ["Chinese or English", "Questions, follow-ups, and the feedback report all work in Chinese and English. Just pick your practice language."]
       ],
       title: "Set up your practice",
@@ -133,14 +140,14 @@
       jd: "Job description (optional)", jdPh: "Paste the responsibilities, requirements, and nice-to-haves from the job posting.",
       jdHint: "If you paste it, the AI focuses its questions and scoring on what this job values most. Otherwise it uses the field and position name.",
       modeLabel: "Practice mode", modeShortI: "Questions from your resume, with follow-ups", modeShortP: "Give your full talk, then answer questions",
-      analysis: "Analysis", ready: "Checklist", readyCam: "Camera and mic: you will be asked when it starts", readyYes: "Added", readyNo: "Not yet",
+      analysis: "Analysis", ready: "Checklist", readyCam: "Camera and mic: you will be asked when it starts", readyPhones: "Please wear headphones, so the music and the interviewer’s voice are not picked up by your mic", readyYes: "Added", readyNo: "Not yet",
       uploadFile: "Upload file", fileTypes: "PDF, Word, TXT, MD, JPG, PNG · up to 10 MB · or drag it onto the box",
       fileSent: "The AI reads this file directly. You can add notes in the text box above.", removeFile: "Remove file",
       errType: "Only PDF, Word (.docx), TXT, Markdown (.md), JPG, and PNG are supported. Save old .doc files as .docx first.", errBig: "The file is larger than 10 MB.",
       resume: "Your resume", resumePh: "Paste your education, internships, clubs, and competitions. The interviewer will pick from these.",
       course: "Course and topic", coursePh: "e.g. Intro to Deep Learning / Midterm project", upload: "Upload slides", uploadHint: ".pptx or .pdf; the AI asks questions based on them",
       qcount: "Questions after presentation", speakLang: "Practice language", speakLangHint: "Your feedback report will be in this language too.",
-      step3: "3　Analysis", relaxOpt: "When I seem very nervous, offer relaxing background music while I keep answering",
+      step3: "3　Analysis", relaxOpt: "When I seem very nervous, offer music that adjusts to my heart rate while I keep answering (headphones needed)",
       privacy: "Camera video is analyzed only in your browser and never uploaded. Only your uploaded files and text (resume, job description, transcript) are sent to the AI for questions and scoring.",
       startI: "Start mock interview", startP: "Start presentation practice", starting: "Preparing questions…", qLabel: "Question {n}",
       sensors: [["Facial expression", "Self-trained CNN"], ["Eye contact", "MediaPipe face detection"], ["Heart rate", "rPPG, camera only"], ["Voice analysis", "Pace, fillers, nervousness"]],
@@ -154,7 +161,14 @@
       stop: "Stop answering", repeat: "Repeat question",
       alertTitle: "You seem a bit nervous", alertBody: "Your heart rate is about 20% above your warm-up level, and your voice sounds rushed. Want some soft relaxing music in the background while you keep answering?",
       listen: "Play relaxing music", keepGoing: "No thanks",
-      musicTitle: "Relaxing music on", musicBody: "The music plays softly in the background while the interview continues. The system compares your heart rate before and during the music.",
+      alertBodyHr: "Your heart rate is about {pct}% above your waiting-room level. Want some background music while you keep answering? It adjusts to your heart rate.",
+      musicTitle: "Closed-loop music on", musicBody: "Music and binaural beats play in the background while the interview continues. Every 5 s they follow your heart rate: relax when it is high, focus once it settles.",
+      musicMode: "Mode", modeRelax: "Relax", modeFocus: "Focus", beat: "binaural beat", musicSrc: "Music",
+      musicSrcs: { connecting: "Connecting to live AI music…", ai: "Live AI music (Lyria)", test: "Test tone", stems: "Pre-generated AI music", library: "AI music library", offline: "Synthesized music" },
+      musicFail: "The music couldn’t start. Please try again.",
+      restTitle: "Waiting room", restBody: "Your interviewer will be right with you. Sit naturally, look at the camera, and keep your head still while we measure your resting heart rate.",
+      restLeft: "{n} s left", restMore: "Signal still weak, measuring a bit longer (up to 60 s)", restFace: "No face found. Face the camera.", restSkip: "Skip and start",
+      hrRest: "Measuring", hrCalm: "bpm · resting {b}", hrWeak: "Weak signal: move closer, add light", hrNoBase: "bpm · no resting rate",
       musicElapsed: "Playing for", volume: "Volume", stopMusic: "Stop music", showAlert: "Show nervousness alert (demo)",
       liveTitle: "Live analysis", tension: "Overall nervousness", high: "High", tensionNote: "Combines expression, heart rate, and voice, compared with your warm-up",
       metrics: [["Eye contact", "72%", "Time looking at camera", 0], ["Expression", "Tense", "Expression CNN", 1], ["Heart rate", "96", "bpm · warm-up 78", 1], ["Pace", "Fast", "162 words per min", 1]],
@@ -201,21 +215,21 @@
   const state = {
     lang: loadLang(),
     mode: "interview",
-    panel: "alert",       // alert | music | none
+    panel: "none",        // alert | music | none
     phase: "talk",        // talk | qa
     sel: 2,
-    volume: 40,           // relaxing-music volume 0–100 (applied once real audio is connected)
+    volume: 60,           // closed-loop music volume 0–100 (the teammate's default master volume is 0.6)
     session: null,        // { id, questions: [{ id, stage, text }], idx, mock } from /api/start; null = sample question
     // Setup form values, kept here so re-rendering (mode / language switch) doesn't wipe what the user typed.
     // These are what the backend /api/start call will need.
-    form: { track: 0, job: 0, jd: "", resume: "", speakLang: "", qcount: 3 },  // speakLang "" = follow UI language; report uses the same language
+    form: { track: 0, job: 0, jd: "", resume: "", speakLang: "", qcount: 3, relax: true },  // speakLang "" = follow UI language; report uses the same language
     files: { jd: null, resume: null },  // attached File objects, sent as-is to the backend (see buildStartForm)
     camStream: null,
     camError: false
   };
   let t = I18N[state.lang];
   let timerId = null, seconds = 0;
-  let music = null, musicSec = 0;
+  let musicTick = 0, musicSec = 0;
 
   function loadLang() {
     try { return localStorage.getItem("coach-lang") === "en" ? "en" : "zh"; } catch (e) { return "zh"; }
@@ -518,6 +532,7 @@
       ${row(has("resume") ? "ok" : "todo", t.resume, has("resume") ? t.readyYes : t.readyNo)}
       ${row(has("jd") ? "ok" : "opt", t.jd, has("jd") ? t.readyYes : t.readyNo)}
       ${row("info", t.readyCam, "")}
+      ${row("info", t.readyPhones, "")}
     </ul>`;
   }
   function refreshReady() {
@@ -574,7 +589,7 @@
             <span>${esc(t.analysis)}</span>
             <div class="chips sensor-chips">${t.sensors.map((x, i) => `<span class="sensor-chip" title="${esc(x[1])}">${icon(SENSOR_ICONS[i], 15)}${esc(x[0])}</span>`).join("")}</div>
           </div>
-          <label class="check"><input type="checkbox" checked><span>${esc(t.relaxOpt)}</span></label>
+          <label class="check"><input type="checkbox" data-field="relax"${f.relax ? " checked" : ""}><span>${esc(t.relaxOpt)}</span></label>
           <p class="privacy privacy-short" title="${esc(t.privacy)}">${lockIcon}<span>${esc(t.local)}</span></p>
           ${isI ? `<div class="ready" id="readyList">${readyList()}</div>` : ""}
           ${isI ? `<button type="button" class="btn primary big start-btn" data-action="start"><span class="start-label">${esc(t.startI)}</span>${arrowIcon}</button>`
@@ -588,15 +603,24 @@
   function viewInterview() {
     const cq = currentQuestion();
     const side =
+      HR.status === "rest" ? `
+        <div class="card stack rest" role="status">
+          <b>${esc(t.restTitle)}</b><p class="note">${esc(t.restBody)}</p>
+          <div class="meter"><div id="restBar" style="width:0%"></div></div>
+          <span class="muted" id="restLeft" style="font-size:13px"></span>
+          <div><button type="button" class="btn small" data-action="skipRest">${esc(t.restSkip)}</button></div>
+        </div>` :
       state.panel === "alert" ? `
         <div class="alert" role="status">
-          <b>${esc(t.alertTitle)}</b><p>${esc(t.alertBody)}</p>
+          <b>${esc(t.alertTitle)}</b><p>${esc(HR.alertPct ? t.alertBodyHr.replace("{pct}", HR.alertPct) : t.alertBody)}</p>
           <div class="acts"><button type="button" class="btn warn small" data-action="music">${esc(t.listen)}</button><button type="button" class="btn small" data-action="dismiss">${esc(t.keepGoing)}</button></div>
         </div>` :
       state.panel === "music" ? `
         <div class="music" role="status">
           <div class="music-head"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${esc(t.musicTitle)}</b></div>
           <p>${esc(t.musicBody)}</p>
+          <div class="kv"><span class="muted">${esc(t.musicMode)}</span><b id="musicMode">…</b></div>
+          <div class="kv"><span class="muted">${esc(t.musicSrc)}</span><span id="musicSrc">…</span></div>
           <div class="music-row">
             <label class="vol">${esc(t.volume)}<input type="range" min="0" max="100" value="${state.volume}" data-field="volume"></label>
             <span id="musicTime">${esc(t.musicElapsed)} ${fmt(musicSec)}</span>
@@ -624,7 +648,7 @@
           <div class="card stack">
             <h2 style="font-size:15px">${esc(t.liveTitle)}</h2>
             <div class="grid2" style="gap:10px">
-              ${t.metrics.map((m, i) => `<div class="metric"${i === 1 ? ' id="mExpr"' : ""}><span class="muted">${esc(m[0])}</span><span class="v ${m[3] ? "warn" : ""}">${esc(m[1])}</span><span class="muted sub" style="font-size:12px">${esc(m[2])}</span></div>`).join("")}
+              ${t.metrics.map((m, i) => `<div class="metric"${i === 1 ? ' id="mExpr"' : i === 2 ? ' id="mHr"' : ""}><span class="muted">${esc(m[0])}</span><span class="v ${m[3] ? "warn" : ""}">${esc(m[1])}</span><span class="muted sub" style="font-size:12px">${esc(m[2])}</span></div>`).join("")}
             </div>
             <div class="stack" style="gap:6px">
               <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">${esc(t.tension)}</span><b style="color:var(--warn)">${esc(t.high)}</b></div>
@@ -917,7 +941,7 @@
     const f = $("slideFile");
     if (f) f.addEventListener("change", () => { if (f.files[0]) $("slideName").textContent = f.files[0].name; });
     if (r === "report") drawReportCharts();
-    if (r === "interview") paintExprTile();
+    if (r === "interview") { paintExprTile(); paintHr(); paintRest(); paintMusic(); }
     if (r === "intro") { watchReveal(); updateHero(); }
   }
 
@@ -934,35 +958,58 @@
     if (r !== "interview" && r !== "present") stopCamera();
     clearInterval(timerId);
     seconds = 0;
+    if (r !== "interview") endHeart();
     if (r === "interview" || r === "present") {
-      if (r === "interview") state.panel = "alert";
+      if (r === "interview") state.panel = "none";
       if (r === "present") state.phase = "talk";
       timerId = setInterval(() => { seconds++; const el = $("timer"); if (el) el.textContent = fmt(seconds); }, 1000);
     }
     render();
     window.scrollTo(0, 0);
-    // The interviewer reads the question when the interview opens.
+    // The interview opens in the waiting room: camera on, about 30 s of resting heart rate, then the
+    // interviewer reads the first question. Without a camera it skips straight to the question.
     // Browsers only allow speech after the user has clicked something on the page;
     // on a direct page load it fails quietly and "Read again" still works.
-    if (r === "interview") setTimeout(() => { if (route() === "interview") speak(); }, 500);
+    if (r === "interview") enterWaitingRoom();
   }
 
   // ---------- camera ----------
   async function toggleCamera() {
     if (state.camStream) { stopCamera(); render(); return; }
-    try {
-      state.camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      state.camError = false;
-    } catch (e) {
-      state.camError = true;
-    }
+    await openCamera();
     render();
     if (state.camStream) startExpression();
   }
+  // The camera is opened by the teammate's rPPG engine (1280x720, exposure locked), and the expression CNN
+  // reads the same stream from the visible video. If the rPPG module cannot load, a plain camera still works.
+  async function openCamera() {
+    try {
+      const m = await loadCoach();
+      state.camStream = await m.startCamera();
+      state.camError = false;
+      if (HR.off) HR.off();
+      HR.off = m.onEstimate(onHeart);
+      if (HR.status === "off") HR.status = "live";
+    } catch (e) {
+      console.warn("rPPG camera:", e);
+      if (e && (e.name === "NotAllowedError" || e.name === "NotFoundError")) { state.camError = true; return; }
+      try {
+        state.camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        state.camError = false;
+      } catch (e2) { state.camError = true; }
+    }
+  }
   function stopCamera() {
     stopExpression();
-    if (state.camStream) state.camStream.getTracks().forEach((tr) => tr.stop());
+    if (HR.off) { HR.off(); HR.off = null; }
+    const wasResting = HR.status === "rest";
+    if (coach && state.camStream) coach.stopCamera();
+    else if (state.camStream) state.camStream.getTracks().forEach((tr) => tr.stop());
     state.camStream = null;
+    HR.hr = null;
+    // camera turned off in the waiting room: go on to the question without a baseline
+    if (wasResting) finishRest(true);
+    else if (HR.status === "live") HR.status = "off";
   }
 
   // ---------- expression analysis: our own CNN, run in the browser ----------
@@ -1154,25 +1201,130 @@
     ctx.fillText(label, x + 8 * dpr, ly + th / 2);
   }
 
-  // ---------- relaxing background music (plays while the interview continues) ----------
-  // Visual only for now. When the team's music API is ready, create the audio in startMusic, e.g.
-  //   music.audio = new Audio(url); music.audio.loop = true; music.audio.volume = state.volume / 100; music.audio.play();
-  // and pause it in stopMusic. It keeps playing until the user stops it or leaves the page.
-  function startMusic() {
+  // ---------- heart rate (rPPG) and closed-loop music: the teammate's system ----------
+  // rppg/coach.js wraps the teammate's modules (POS heart rate, closed loop, binaural tones + music).
+  // Flow: waiting room (~30 s resting heart rate = baseline) -> interview. When the heart rate stays above
+  // baseline x 1.10 (the teammate's relax threshold) for 10 s, the "you seem nervous" prompt appears; only if the
+  // user accepts does the closed-loop music start. "No thanks" silences the prompt until the next question.
+  let coach = null;
+  const loadCoach = () => (coach ? Promise.resolve(coach) : import("./rppg/coach.js").then((m) => (coach = m)));
+  const REST = { minSec: 30, maxSec: 60, minReadings: 10 };
+  const HIGH_SEC = 10;
+  const HR = {
+    status: "off",     // off | rest | live
+    hr: null, baseline: null, readings: [], restStart: 0, restTimer: 0, faceSeen: false,
+    high: 0, alertPct: 0, quietQ: -1, off: null,
+  };
+  window.coachHeart = HR;   // for checking in the browser console
+  const questionNo = () => (state.session ? state.session.idx : 0);
+
+  async function enterWaitingRoom() {
+    HR.baseline = null; HR.alertPct = 0; HR.quietQ = -1; HR.high = 0;
+    await openCamera();
+    if (route() !== "interview") { stopCamera(); return; }
+    if (!state.camStream) { HR.status = "off"; render(); speakFirst(); return; }
+    HR.status = "rest"; HR.readings = []; HR.restStart = performance.now(); HR.faceSeen = false;
+    render();
+    startExpression();
+    if (state.form.relax && coach) coach.prepareMusic();
+    HR.restTimer = setInterval(() => {
+      const sec = (performance.now() - HR.restStart) / 1000;
+      if (sec >= REST.maxSec || (sec >= REST.minSec && HR.readings.length >= REST.minReadings)) finishRest(true);
+      else paintRest();
+    }, 500);
+  }
+  function finishRest(thenSpeak) {
+    clearInterval(HR.restTimer);
+    if (HR.status !== "rest") return;
+    const ok = HR.readings.length >= 5;
+    HR.baseline = ok ? HR.readings.reduce((a, b) => a + b, 0) / HR.readings.length : null;
+    HR.status = state.camStream ? "live" : "off";
+    if (thenSpeak) { render(); speakFirst(); }
+  }
+  function speakFirst() { setTimeout(() => { if (route() === "interview") speak(); }, 300); }
+  function endHeart() {
+    clearInterval(HR.restTimer);
+    HR.status = "off";
+  }
+
+  function onHeart(e) {
+    HR.hr = Number.isFinite(e.hr) ? e.hr : null;
+    if (e.face) HR.faceSeen = true;
+    if (HR.status === "rest" && HR.hr !== null) HR.readings.push(HR.hr);
+    if (HR.status === "live") checkNervous();
+    paintHr();
+  }
+
+  // The prompt: heart rate above the relax threshold for HIGH_SEC seconds in a row.
+  function checkNervous() {
+    if (!state.form.relax || HR.baseline === null || state.panel !== "none" || route() !== "interview") { HR.high = 0; return; }
+    if (HR.quietQ === questionNo()) return;
+    if (HR.hr === null) return;   // a second without a reliable reading neither counts nor resets (like the closed loop)
+    const up = HR.baseline * (coach ? coach.SETTINGS.upRatio : 1.1);
+    HR.high = HR.hr > up ? HR.high + 1 : 0;
+    if (HR.high >= HIGH_SEC) {
+      HR.high = 0;
+      HR.alertPct = Math.round((HR.hr / HR.baseline - 1) * 100);
+      state.panel = "alert";
+      render();
+    }
+  }
+
+  function paintHr() {
+    const tile = $("mHr");
+    if (!tile || HR.status === "off") return;
+    const v = tile.querySelector(".v"), sub = tile.querySelector(".sub");
+    v.textContent = HR.hr !== null ? Math.round(HR.hr) : "—";
+    const up = HR.baseline !== null ? HR.baseline * 1.1 : Infinity;
+    v.classList.toggle("warn", HR.hr !== null && HR.hr > up);
+    sub.textContent = HR.status === "rest" ? t.hrRest
+      : HR.hr === null ? t.hrWeak
+      : HR.baseline !== null ? t.hrCalm.replace("{b}", Math.round(HR.baseline)) : t.hrNoBase;
+  }
+
+  function paintRest() {
+    const bar = $("restBar"), left = $("restLeft");
+    if (!bar || HR.status !== "rest") return;
+    const sec = (performance.now() - HR.restStart) / 1000;
+    bar.style.width = Math.min(100, (sec / REST.minSec) * 100) + "%";
+    left.textContent = !HR.faceSeen && sec > 5 ? t.restFace
+      : sec < REST.minSec ? t.restLeft.replace("{n}", Math.ceil(REST.minSec - sec)) : t.restMore;
+  }
+
+  const MUS = { info: null, mode: null, df: null, error: false };
+  function paintMusic() {
+    const m = $("musicMode"), src = $("musicSrc");
+    if (!m) return;
+    m.textContent = MUS.mode ? `${MUS.mode === "relax" ? t.modeRelax : t.modeFocus}（${t.beat} ${MUS.df} Hz）` : "…";
+    src.textContent = MUS.error ? t.musicFail : MUS.info ? (t.musicSrcs[MUS.info.source] || MUS.info.source) : "…";
+  }
+
+  async function startMusic() {
     stopMusic();
     musicSec = 0;
-    const tick = setInterval(() => {
+    Object.assign(MUS, { info: null, mode: null, df: null, error: false });
+    musicTick = setInterval(() => {
       musicSec++;
       const tm = $("musicTime");
       if (tm) tm.textContent = t.musicElapsed + " " + fmt(musicSec);
     }, 1000);
-    music = { tick, audio: null };
+    try {
+      const m = coach || await loadCoach();
+      await m.startMusic({
+        baseline: HR.baseline, hr: HR.hr, volume: state.volume / 100,
+        onInfo: (info) => { MUS.info = info; paintMusic(); },
+        onLoop: (r) => { MUS.mode = r.mode; MUS.df = r.df; paintMusic(); },
+      });
+    } catch (e) {
+      console.warn("Music:", e);
+      MUS.error = true;
+      paintMusic();
+    }
   }
   function stopMusic() {
-    if (!music) return;
-    clearInterval(music.tick);
-    if (music.audio) music.audio.pause();
-    music = null;
+    clearInterval(musicTick);
+    musicTick = 0;
+    if (coach) coach.stopMusic();
   }
 
   // ---------- text to speech (browser built-in, free, no API key) ----------
@@ -1274,8 +1426,13 @@
     if (a === "mode") { if (state.mode !== el.dataset.value) { state.mode = el.dataset.value; render(); } }
     else if (a === "cam") toggleCamera();
     else if (a === "music") { state.panel = "music"; render(); startMusic(); }
-    else if (a === "dismiss") { stopMusic(); state.panel = "none"; render(); }
-    else if (a === "showAlert") { state.panel = "alert"; render(); }
+    else if (a === "dismiss") {
+      // "No thanks" on the prompt: stay quiet until the next question. "Stop music" just stops.
+      if (state.panel === "alert") HR.quietQ = questionNo();
+      stopMusic(); state.panel = "none"; HR.alertPct = 0; render();
+    }
+    else if (a === "showAlert") { HR.alertPct = 0; state.panel = "alert"; render(); }
+    else if (a === "skipRest") finishRest(true);
     else if (a === "toQa") { state.phase = "qa"; render(); }
     else if (a === "toTalk") { state.phase = "talk"; render(); }
     else if (a === "sel") { state.sel = Number(el.dataset.value); render(); }
@@ -1327,8 +1484,9 @@
     } else if (k === "job") state.form.job = Number(e.target.value);
     else if (k === "volume") {
       state.volume = Number(e.target.value);
-      if (music && music.audio) music.audio.volume = state.volume / 100;
+      if (coach) coach.setVolume(state.volume / 100);
     }
+    else if (k === "relax") state.form.relax = e.target.checked;
     else {
       state.form[k] = e.target.value;
       if (ATTACH[k]) refreshReady();
