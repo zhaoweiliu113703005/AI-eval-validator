@@ -1,11 +1,13 @@
 // POST /api/start  (Cloudflare Worker route, see worker/index.js)
 // Receives the setup form (multipart/form-data, built by buildStartForm() in app.js)
-// and returns the interview questions.
+// and returns the 5 interview questions:
+//   { session_id, lang, questions: [{ id: "q1", stage: 1, text }, ...], mock?, ai_error?, notes? }
 //
-// Mock mode: until the AI service is chosen and its key is set in the Cloudflare
-// Worker settings (Settings -> Variables and Secrets), this returns sample questions
-// built from the chosen field and position, so the whole flow can be tested.
-// API keys live only here (context.env), never in the front end.
+// With the Cloudflare secret AI_API_KEY set, Agnes (agnes-3.0-flash) writes the questions from the field,
+// position, job description and resume. Without it (or if Agnes fails) sample questions are returned,
+// so the interview always starts. API keys live only here (env), never in the front end.
+
+import { chat, parseJson, persona, fileText, json } from "./agnes.js";
 
 const MOCK = {
   zh: (job) => [
@@ -24,7 +26,28 @@ const MOCK = {
   ],
 };
 
+// The five stages match the step pills on the interview page.
+const RULES = {
+  zh: `請依下面的資料出 5 題面試題目，依序是：1 自我介紹、2 應徵動機、3 行為題、4 專業知識、5 履歷深入。
+規則：
+- 繁體中文口語，像面試官當面說話。每題 1 到 2 句、不超過 60 個字，一次只問一件事。
+- 有職缺說明時，第 2 到第 4 題要對準這個職缺最重視的能力。
+- 有履歷時，第 5 題要點名履歷上的一段具體經歷來問；沒有履歷就問對方最有成就感的經歷。
+- 只能根據提供的資料提問，不要編造履歷上沒有的經歷、公司或數字。
+只輸出一個 JSON 物件，不要任何其他文字：
+{"questions": [{"stage": 1, "text": "..."}, {"stage": 2, "text": "..."}, {"stage": 3, "text": "..."}, {"stage": 4, "text": "..."}, {"stage": 5, "text": "..."}]}`,
+  en: `Write 5 interview questions from the information below, in this order: 1 self-introduction, 2 motivation, 3 behavioral, 4 technical knowledge, 5 resume deep dive.
+Rules:
+- Spoken English, as if you were talking to the candidate. Each question 1 to 2 sentences, at most 35 words, asking one thing at a time.
+- If a job description is given, questions 2 to 4 target the skills this job values most.
+- If a resume is given, question 5 names one specific experience from it; otherwise ask about the achievement they are most proud of.
+- Only use the information provided. Never invent experiences, companies, or numbers that are not in the resume.
+Output only one JSON object and nothing else:
+{"questions": [{"stage": 1, "text": "..."}, {"stage": 2, "text": "..."}, {"stage": 3, "text": "..."}, {"stage": 4, "text": "..."}, {"stage": 5, "text": "..."}]}`,
+};
+
 const MAX_FILE = 10 * 1024 * 1024;
+const MAX_TEXT = 6000;
 
 export async function onRequestPost({ request, env }) {
   let form;
@@ -35,27 +58,54 @@ export async function onRequestPost({ request, env }) {
   }
 
   const lang = form.get("lang") === "en" ? "en" : "zh";
-  const job = String(form.get("job") || "").trim();             // English name, for the AI prompt
-  const jobLabel = String(form.get("job_label") || "").trim();  // same position in the practice language
+  const track = String(form.get("track") || "").trim();          // English field name
+  const job = String(form.get("job") || "").trim();              // English position name, or "other"
+  const jobLabel = String(form.get("job_label") || "").trim();   // same position in the practice language
   for (const key of ["jd_file", "resume_file"]) {
     const f = form.get(key);
     if (f && typeof f === "object" && f.size > MAX_FILE) return json({ error: `${key} is larger than 10 MB` }, 413);
   }
-
-  if (!env.AI_API_KEY) {
-    const jobName = jobLabel || (job && job !== "other" ? job : (lang === "en" ? "this position" : "這個職位"));
-    const questions = MOCK[lang](jobName).map((q, i) => ({ id: `q${i + 1}`, ...q }));
-    return json({ mock: true, session_id: crypto.randomUUID(), lang, questions });
-  }
-
-  // TODO (when the AI service is chosen): upload jd_file / resume_file to the model,
-  // convert .docx to text first, ask for 5 questions in `lang`, and return them in the same shape.
-  return json({ error: "AI service not connected yet" }, 501);
-}
-
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  const jobName = jobLabel || (job && job !== "other" ? job : (lang === "en" ? "this position" : "這個職位"));
+  const sample = (extra) => json({
+    mock: true, session_id: crypto.randomUUID(), lang, ...extra,
+    questions: MOCK[lang](jobName).map((q, i) => ({ id: `q${i + 1}`, ...q })),
   });
+
+  if (!env.AI_API_KEY) return sample({});
+
+  // job description and resume: the text boxes plus any attached file
+  const notes = [];
+  const gather = async (textKey, fileKey) => {
+    const typed = String(form.get(textKey) || "").trim();
+    const f = await fileText(form.get(fileKey));
+    if (f.note) notes.push(f.note);
+    return [typed, f.text].filter(Boolean).join("\n\n").slice(0, MAX_TEXT);
+  };
+  const jd = await gather("jd_text", "jd_file");
+  const resume = await gather("resume_text", "resume_file");
+
+  const p = persona(track, lang);
+  const none = lang === "en" ? "(not provided)" : "（沒有提供）";
+  const system = (lang === "en"
+    ? `You are a ${p.role} interviewing a university student for the position "${jobName}". Your style: ${p.style}\n`
+    : `你是一位${p.role}，正在面試應徵「${jobName}」的大學生。說話風格：${p.style}\n`) + RULES[lang];
+  const user = lang === "en"
+    ? `Field: ${track || none}\nPosition: ${jobName}\nJob description:\n${jd || none}\n\nResume:\n${resume || none}`
+    : `應徵領域：${track || none}\n職缺：${jobName}\n職缺說明：\n${jd || none}\n\n履歷：\n${resume || none}`;
+
+  try {
+    const out = parseJson(await chat(env, system, user, { maxTokens: 900 }));
+    const list = (Array.isArray(out.questions) ? out.questions : [])
+      .map((q) => String((q && q.text) || "").trim())
+      .filter((text) => text.length > 3)
+      .slice(0, 5);
+    if (list.length < 5) throw new Error("Agnes returned too few questions");
+    return json({
+      session_id: crypto.randomUUID(), lang, notes,
+      questions: list.map((text, i) => ({ id: `q${i + 1}`, stage: i + 1, text })),
+    });
+  } catch (e) {
+    console.error("start:", e.message);
+    return sample({ ai_error: true, notes });
+  }
 }
