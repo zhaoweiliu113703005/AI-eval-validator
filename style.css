@@ -339,7 +339,6 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 @media (max-height: 760px) and (min-width: 901px) {
   .setup .setup-title { font-size: 32px; }
   .setup .setup-lede { margin-top: 4px; font-size: 15px; }
-  .setup .ready { display: none; }
   .field .doc .compose textarea, .doc .compose textarea { min-height: 120px; }
 }
 .setup-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
@@ -749,3 +748,7 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .end-row .btn { min-width: 220px; justify-content: center; }
 /* setup: the choices that apply to both modes, under the mode-specific fields */
 .setup-opts { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; margin-top: 4px; border-top: 1px solid var(--line-soft); }
+/* setup: the right card is only as tall as its content and stays in view while the left form scrolls */
+.setup-grid > .setup-side { align-self: start; position: sticky; top: 20px; }
+.setup-side .ready, .setup-side .start-btn { margin-top: 0; }
+@media (max-width: 900px) { .setup-grid > .setup-side { position: static; } }
