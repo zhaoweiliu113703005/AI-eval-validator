@@ -1,4 +1,4 @@
-/* AI 臨場教練 — front-end prototype (no model connected; all results are sample data) */
+/* AI 臨場教練 — front-end prototype (heart rate, expression and music are live; questions, scores and feedback are still samples) */
 (function () {
   "use strict";
 
@@ -79,7 +79,7 @@
       listenTitle: "AI 正在聆聽，不會打斷你", listenBody: "請把報告完整講完。AI 會記下你的內容和投影片重點，結束後再提問。",
       done: "我講完了，開始提問", qaTitle: "AI 根據你的報告提出 3 個問題", redo: "重新報告", answerBtn: "開始回答",
       qa: [["問題 1・目前", "你提到表情辨識是自己訓練的，訓練資料的「緊張」標籤是怎麼定義的？"], ["問題 2", "如果使用者在報告時一直移動，心率偵測的準確度會受到什麼影響？"], ["問題 3", "你們怎麼驗證放鬆音樂真的有效果？"]],
-      pMetrics: [["眼神接觸", "64%"], ["照念投影片", "2 次"], ["語速", "適中"], ["心率", "91 bpm"]],
+      pMetrics: [["眼神接觸", "64%"], ["表情", "放鬆"], ["照念投影片", "2 次"], ["語速", "適中"], ["心率", "91 bpm"]],
       pNote: "「照念投影片」比對你說的話和投影片文字的重複程度。",
       reportHead: "回饋報告", reportSub: "投資銀行部暑期實習・模擬面試", again: "再練一次",
       total: "總分", delta: "比上次 +0.8",
@@ -105,6 +105,29 @@
         ["第 4 題・財金專業", "三表連動", "7.5", "折舊增加 10 元，三張財務報表會怎麼變？", "正確說出淨利下降與現金流量表加回折舊，觀念正確。", "現金應該也會減少吧", "忽略了稅盾效果：折舊增加會讓所得稅減少，現金其實是增加的。", "淨利減少〔稅後金額〕，但折舊是非現金費用要加回，加上稅盾，現金反而增加〔折舊 × 稅率〕。", ["觀念大致正確", "漏掉稅盾"]],
         ["第 5 題・履歷深入", "個案競賽的貢獻", "7.9", "你在個案競賽中的具體貢獻是什麼？", "清楚說出自己負責財務模型，以及團隊最後的名次。", "我主要是幫忙做一些分析", "「幫忙」會讓貢獻聽起來很小，可以直接說明你負責的部分與成果。", "我負責建立〔請填入：模型或分析名稱〕，找出〔請填入：關鍵發現〕，成為我們提案的核心論點。", ["有成果", "用詞可更主動"]]
       ],
+      reportSubI: "模擬面試", reportSubP: "課堂報告", sep: "・",
+      chartExpr: "表情緊繃程度", chartExprSub: "負面表情比例 %・虛線是暖身時（表情辨識 CNN）",
+      chartHrSubReal: "bpm・虛線是等候室的平靜心率", chartEmpty: "這段時間沒有可靠的讀數",
+      exprAltReal: "表情緊繃程度折線圖（這次練習的實測資料）", hrAltReal: "心率折線圖（這次練習的實測資料）",
+      legendRelax: "音樂・放鬆模式", legendFocus: "音樂・專注模式",
+      realNote: "心率、表情與音樂紀錄是這次練習的實際量測，只存在這個瀏覽器分頁，不會上傳。總分與逐題回饋要等 AI 評分串接後才會是你的結果，目前仍是範例。",
+      realStats: { avgHr: "平均心率", peakHr: "最高心率", tense: "表情緊繃時間", music: "背景音樂" },
+      stBase: "bpm・等候室 {b}", stNoBase: "bpm・沒有量到平靜心率", stAt: "bpm・{at}", stTenseSub: "和暖身時的表情比較（CNN）",
+      stMusicSub: "放鬆 {r}・專注 {f}", stNoMusic: "這次沒有播放", stNone: "—",
+      realCurve: "心率最高 {peak} bpm，出現在 {at}；等候室的平靜心率是 {base} bpm。", realCurveNoBase: "心率最高 {peak} bpm，出現在 {at}。",
+      musicCurve: "背景音樂共播放 {m}，色帶標出放鬆與專注模式的時段。",
+      mixTitle: "表情與心率交叉比對",
+      mixIntro: "心率（rPPG）量的是身體內部的緊張，也是音樂閉環的依據；表情（自訓練 CNN）是面試官或聽眾看得到的樣子。每 30 秒比對一次，兩者不一致的時段最值得注意。",
+      mixRule: "判斷標準：心率比平靜時高 10% 以上算「內心緊張」（和音樂閉環的門檻相同）；負面表情比例比暖身時高 8 個百分點以上算「看起來緊張」。",
+      mixKinds: {
+        both: ["內外都緊張", "心率升高，表情也看得出來。回答前先停一拍、慢慢吸氣，先講結論再補細節。"],
+        inner: ["內心緊張，表情穩住了", "身體很緊張，但從表情看不出來，這是很好的控制。專心把內容講清楚就好。"],
+        outer: ["其實不緊張，但看起來緊繃", "心率平穩，表情卻偏負面（例如皺眉、嘴角下垂）。對方只看得到表情：練習放鬆眉頭，在段落結尾帶點微笑。"],
+        calm: ["穩定", "心率和表情都接近平常的狀態。"]
+      },
+      mixShare: "{p}% 的時間", mixMoments: "值得注意的時段", mixHr: "心率 {v}", mixFace: "負面表情 {v}", pp: " 個百分點",
+      mixNone: "這次沒有同時量到足夠的心率與表情（需要開著鏡頭、完成等候室，並持續至少 1 分鐘），所以無法比對。",
+      mixNoMoments: "沒有表情和心率明顯不一致的時段。",
       demo: "示意版本：目前尚未串接 AI 模型，畫面中的分析結果皆為範例資料。"
     },
     en: {
@@ -181,7 +204,7 @@
       listenTitle: "The AI is listening and won’t interrupt", listenBody: "Give your full presentation. The AI notes your content and slide highlights, then asks questions at the end.",
       done: "I’m done, start Q&A", qaTitle: "The AI has 3 questions about your presentation", redo: "Present again", answerBtn: "Start answering",
       qa: [["Question 1 · Current", "You said the expression model is self-trained. How did you define the “nervous” label in your data?"], ["Question 2", "If the user keeps moving while presenting, how does that affect heart rate accuracy?"], ["Question 3", "How will you verify that the relaxing music actually works?"]],
-      pMetrics: [["Eye contact", "64%"], ["Reading slides", "2 times"], ["Pace", "Good"], ["Heart rate", "91 bpm"]],
+      pMetrics: [["Eye contact", "64%"], ["Expression", "Relaxed"], ["Reading slides", "2 times"], ["Pace", "Good"], ["Heart rate", "91 bpm"]],
       pNote: "“Reading slides” compares what you say with the text on your slides.",
       reportHead: "Feedback report", reportSub: "Investment Banking Summer Intern · Mock interview", again: "Practice again",
       total: "Overall", delta: "+0.8 vs. last time",
@@ -207,6 +230,29 @@
         ["Q4 · Finance", "Linking the three statements", "7.5", "If depreciation rises by 10, how do the three statements change?", "You correctly said net income falls and depreciation is added back in the cash flow statement.", "cash should go down too, right", "You missed the tax shield: higher depreciation lowers taxes, so cash actually increases.", "Net income falls by [after-tax amount], but depreciation is non-cash and added back; with the tax shield, cash rises by [depreciation × tax rate].", ["Mostly correct", "Missed tax shield"]],
         ["Q5 · Resume", "Your role in a case competition", "7.9", "What exactly did you contribute in the case competition?", "You clearly said you built the financial model and shared the team’s final ranking.", "I mainly helped with some analysis", "“Helped” makes your role sound small. State what you owned and what it achieved.", "I built [Fill in: model or analysis], which revealed [Fill in: key finding] and became the core of our pitch.", ["Has results", "Use stronger verbs"]]
       ],
+      reportSubI: "Mock interview", reportSubP: "Class presentation", sep: " · ",
+      chartExpr: "Facial tension", chartExprSub: "Share of negative expressions, % · dashed line is your warm-up (expression CNN)",
+      chartHrSubReal: "bpm · dashed line is your waiting-room resting rate", chartEmpty: "No reliable readings in this period",
+      exprAltReal: "Line chart of facial tension (measured in this session)", hrAltReal: "Line chart of heart rate (measured in this session)",
+      legendRelax: "Music · relax mode", legendFocus: "Music · focus mode",
+      realNote: "Heart rate, expression, and music are measured from this session and kept only in this browser tab. The overall score and per-question feedback are still samples until AI scoring is connected.",
+      realStats: { avgHr: "Avg. heart rate", peakHr: "Peak heart rate", tense: "Time looking tense", music: "Background music" },
+      stBase: "bpm · resting {b}", stNoBase: "bpm · no resting rate", stAt: "bpm · {at}", stTenseSub: "Expression vs. your warm-up (CNN)",
+      stMusicSub: "Relax {r} · Focus {f}", stNoMusic: "Not played this time", stNone: "—",
+      realCurve: "Heart rate peaked at {peak} bpm ({at}); your waiting-room resting rate was {base} bpm.", realCurveNoBase: "Heart rate peaked at {peak} bpm ({at}).",
+      musicCurve: "Background music played for {m}; the bands mark relax and focus modes.",
+      mixTitle: "Expression vs. heart rate",
+      mixIntro: "Heart rate (rPPG) measures tension inside your body and drives the closed-loop music. Expression (our own CNN) is what your interviewer or audience can see. Every 30 s the two are compared; moments where they disagree matter most.",
+      mixRule: "Rules: heart rate 10% or more above resting counts as tense inside (the same threshold as the music loop); negative expressions 8 points or more above your warm-up count as looking tense.",
+      mixKinds: {
+        both: ["Tense, and it shows", "Your heart rate rose and your face showed it. Pause for a beat, breathe slowly, and lead with your conclusion."],
+        inner: ["Tense inside, calm face", "Your body was tense but your face didn’t show it. That is good control; just focus on making your point clearly."],
+        outer: ["Calm inside, looks tense", "Your heart rate was steady but your expression looked negative (frowning, mouth corners down). Others only see your face: relax your brows and smile at the end of a point."],
+        calm: ["Steady", "Heart rate and expression were both close to your normal."]
+      },
+      mixShare: "{p}% of the time", mixMoments: "Moments to look at", mixHr: "Heart rate {v}", mixFace: "Negative expressions {v}", pp: " pts",
+      mixNone: "Not enough heart rate and expression data to compare (keep the camera on, finish the waiting room, and practice for at least 1 minute).",
+      mixNoMoments: "No moments where expression and heart rate clearly disagreed.",
       demo: "Prototype: no AI model is connected yet. All analysis results shown are sample data."
     }
   };
@@ -237,7 +283,7 @@
   function saveLang(v) { try { localStorage.setItem("coach-lang", v); } catch (e) { /* ignore */ } }
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const route = () => (location.hash.replace("#", "") || "intro");
+  const route = () => (location.hash.replace("#", "").split("?")[0] || "intro");
   const fmt = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 
   // ---------- shared pieces ----------
@@ -402,7 +448,7 @@
         <p class="hx-sub">${esc(t.introBody)}</p>
         <div class="hx-acts">
           <a class="btn primary" href="#setup">${esc(t.introStart)}</a>
-          <a class="btn glass" href="#report">${esc(t.introSample)}</a>
+          <a class="btn glass" href="#report?sample">${esc(t.introSample)}</a>
         </div>
       </div>
       <div class="hx-cards" role="img" aria-label="${esc(t.introAlt)}">
@@ -600,16 +646,19 @@
     </div>`;
   }
 
+  // Waiting room: about 30 s of resting heart rate before the interview or presentation starts
+  const restCard = () => `
+    <div class="card stack rest" role="status">
+      <b>${esc(t.restTitle)}</b><p class="note">${esc(t.restBody)}</p>
+      <div class="meter"><div id="restBar" style="width:0%"></div></div>
+      <span class="muted" id="restLeft" style="font-size:13px"></span>
+      <div><button type="button" class="btn small" data-action="skipRest">${esc(t.restSkip)}</button></div>
+    </div>`;
+
   function viewInterview() {
     const cq = currentQuestion();
     const side =
-      HR.status === "rest" ? `
-        <div class="card stack rest" role="status">
-          <b>${esc(t.restTitle)}</b><p class="note">${esc(t.restBody)}</p>
-          <div class="meter"><div id="restBar" style="width:0%"></div></div>
-          <span class="muted" id="restLeft" style="font-size:13px"></span>
-          <div><button type="button" class="btn small" data-action="skipRest">${esc(t.restSkip)}</button></div>
-        </div>` :
+      HR.status === "rest" ? restCard() :
       state.panel === "alert" ? `
         <div class="alert" role="status">
           <b>${esc(t.alertTitle)}</b><p>${esc(HR.alertPct ? t.alertBodyHr.replace("{pct}", HR.alertPct) : t.alertBody)}</p>
@@ -694,10 +743,11 @@
             </div>`}
         </section>
         <aside class="col-side">
+          ${HR.status === "rest" ? restCard() : ""}
           ${camBlock(true)}
           <div class="card stack" style="gap:12px">
             <h2 style="font-size:15px">${esc(t.liveTitle)}</h2>
-            ${t.pMetrics.map((m) => `<div class="kv"><span style="color:var(--ink-2)">${esc(m[0])}</span><b>${esc(m[1])}</b></div>`).join("")}
+            ${t.pMetrics.map((m, i) => `<div class="kv"><span style="color:var(--ink-2)">${esc(m[0])}</span><b${i === 1 ? ' id="pExpr"' : i === 4 ? ' id="pHr"' : ""}>${esc(m[1])}</b></div>`).join("")}
             <p class="note" style="font-size:12px">${esc(t.pNote)}</p>
           </div>
         </aside>
@@ -706,27 +756,177 @@
     </div>`;
   }
 
-  // ---------- report charts (sample data until the backend is connected) ----------
+  // ---------- report data ----------
+  // Sample data: shown on the "sample report" link and until a practice run has been recorded.
   // One sample every 30 s. PHASE = question number at each sample.
   // music = sample range where relaxing music played in the background (the interview kept going).
   const SERIES = {
     stepSec: 30,
     tension: [30, 34, 40, 46, 72, 88, 80, 62, 52, 48, 49, 52, 50],
     hr: [80, 82, 85, 88, 95, 98, 95, 91, 88, 86, 87, 88, 87],
-    music: [6, 10],
-    segs: [[1, 0, 2], [2, 2, 4], [3, 4, 7], [4, 7, 10], [5, 10, 12]]
+    music: [6, 10]
   };
   const PHASE = [1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5];
-  const phaseName = (p) => "Q" + p;
-  const inMusic = (i) => i >= SERIES.music[0] && i <= SERIES.music[1];
-  const stageLabel = (i) => phaseName(PHASE[i]) + (inMusic(i) ? "・" + t.musicOn : "");
-  // Two separate charts on purpose: never put two different units on one y-axis.
-  const CHARTS = [
-    { key: "tension", min: 0, max: 100, ticks: [0, 50, 100] },
-    { key: "hr", min: 70, max: 100, ticks: [70, 85, 100], baseline: 78 }
-  ];
+  const SAMPLE_EXPR = [12, 22, 13, 12, 14, 15, 31, 29, 27, 13, 12, 14, 12];   // sample share of negative expressions (%)
   // [icon, status] for each entry in t.stats; status 0 = on target, 1 = watch
   const STAT_META = [["eye", 0], ["pace", 1], ["filler", 1], ["heart", 1]];
+
+  // ---------- recording a practice run (kept in this browser tab only; nothing is uploaded) ----------
+  // Once per second during the interview or presentation (after the waiting room):
+  //   [heart rate (bpm) or null, share of negative expressions (0..1) or null, music (0 off, 1 relax, 2 focus), segment]
+  // segment = question index in an interview; 0 presenting / 1 Q&A in a presentation.
+  const RUN_KEY = "coach-last-run";
+  const REC = { run: null, timer: 0 };
+  function startRecording() {
+    stopRecording();
+    REC.run = {
+      kind: route(), start: Date.now(), track: state.form.track, job: state.form.job,
+      hrBase: HR.baseline, exprBase: expr.baseline, samples: []
+    };
+    REC.timer = setInterval(recordTick, 1000);
+  }
+  function recordTick() {
+    const r = REC.run;
+    if (!r) return;
+    if (r.exprBase === null && expr.baseline !== null) r.exprBase = expr.baseline;   // expression warm-up finished later
+    const neg = expr.status === "live" && expr.face && expr.probs ? negativeShare(expr.probs) : null;
+    const music = musicTick && MUS.mode ? (MUS.mode === "relax" ? 1 : 2) : 0;
+    const seg = r.kind === "present" ? (state.phase === "talk" ? 0 : 1) : questionNo();
+    r.samples.push([HR.hr === null ? null : Math.round(HR.hr * 10) / 10, neg === null ? null : Math.round(neg * 1000) / 1000, music, seg]);
+    if (r.samples.length % 10 === 0) saveRun();
+  }
+  function saveRun() {
+    if (!REC.run) return;
+    try { sessionStorage.setItem(RUN_KEY, JSON.stringify(REC.run)); } catch (e) { /* storage blocked: the report shows the sample */ }
+  }
+  function stopRecording() {
+    clearInterval(REC.timer);
+    REC.timer = 0;
+    saveRun();
+    REC.run = null;
+  }
+  function lastRun() {
+    try { return JSON.parse(sessionStorage.getItem(RUN_KEY)); } catch (e) { return null; }
+  }
+
+  // ---------- report model: the same shape for sample and recorded data ----------
+  //   c1 = first chart (sample: overall nervousness; recorded: share of negative expressions, %), hr = heart rate,
+  //   expr = negative expressions % (for the cross-check), modes = music at each point, segs = question / phase at each point
+  const BIN_SEC = 10, WIN_SEC = 30;
+  const avg = (a) => (a.length ? a.reduce((sum, v) => sum + v, 0) / a.length : null);
+  const known = (a) => a.filter((v) => v !== null && v !== undefined);
+  function mostCommon(a) {
+    const c = new Map();
+    a.forEach((v) => c.set(v, (c.get(v) || 0) + 1));
+    return [...c].sort((p, q) => q[1] - p[1])[0][0];
+  }
+  // consecutive runs of equal values: [[value, first index, last index], ...]
+  function runsOf(a) {
+    const out = [];
+    a.forEach((v, i) => { const last = out[out.length - 1]; if (last && last[0] === v) last[2] = i; else out.push([v, i, i]); });
+    return out;
+  }
+
+  function sampleModel() {
+    return {
+      real: false, kind: "interview", stepSec: SERIES.stepSec, n: SERIES.hr.length,
+      c1: SERIES.tension, c1Base: null, hr: SERIES.hr, hrBase: 78, expr: SAMPLE_EXPR, exprBase: 12,
+      modes: SERIES.hr.map((_, i) => (i >= SERIES.music[0] && i <= SERIES.music[1] ? 1 : 0)),
+      segs: PHASE.map((q) => q - 1)
+    };
+  }
+  // Recorded run -> one point per 10 s (a point needs at least 3 good readings). null when there is too little data.
+  function realModel(run) {
+    if (!run || !Array.isArray(run.samples) || run.samples.length < 30) return null;
+    const S = run.samples;
+    if (known(S.map((x) => x[0])).length < 20 && known(S.map((x) => x[1])).length < 20) return null;
+    const bins = [];
+    for (let i = 0; i < S.length; i += BIN_SEC) bins.push(S.slice(i, i + BIN_SEC));
+    const mean = (b, k, scale) => {
+      const v = known(b.map((x) => x[k]));
+      return v.length >= 3 ? Math.round(avg(v) * scale * 10) / 10 : null;
+    };
+    const exprPct = bins.map((b) => mean(b, 1, 100));
+    const exprBase = run.exprBase === null || run.exprBase === undefined ? null : Math.round(run.exprBase * 1000) / 10;
+    return {
+      real: true, kind: run.kind, run, stepSec: BIN_SEC, n: bins.length,
+      c1: exprPct, c1Base: exprBase, hr: bins.map((b) => mean(b, 0, 1)),
+      hrBase: run.hrBase === null || run.hrBase === undefined ? null : Math.round(run.hrBase * 10) / 10,
+      expr: exprPct, exprBase,
+      modes: bins.map((b) => mostCommon(b.map((x) => x[2]))),
+      segs: bins.map((b) => mostCommon(b.map((x) => x[3])))
+    };
+  }
+  const segName = (M, g) => (M.kind === "present" ? (g === 0 ? t.phase1 : t.phase2) : "Q" + (g + 1));
+  const modeName = (m) => (m === 1 ? t.modeRelax : m === 2 ? t.modeFocus : "");
+  const stageLabel = (M, i) => segName(M, M.segs[i]) + (M.modes[i] ? t.sep + modeName(M.modes[i]) : "");
+  function peakIndex(vals) {
+    let pk = -1;
+    vals.forEach((v, i) => { if (v !== null && (pk < 0 || v > vals[pk])) pk = i; });
+    return pk;
+  }
+
+  // Two separate charts on purpose: never put two different units on one y-axis.
+  function chartDefs(M) {
+    let c1 = { min: 0, max: 100, ticks: [0, 50, 100] }, hr = { min: 70, max: 100, ticks: [70, 85, 100] };
+    if (M.real) {
+      const top = Math.min(100, Math.max(20, Math.ceil((Math.max(0, M.c1Base || 0, ...known(M.c1)) + 5) / 10) * 10));
+      c1 = { min: 0, max: top, ticks: [0, top / 2, top] };
+      const hv = known(M.hr.concat([M.hrBase]));
+      if (hv.length) {
+        const lo = Math.floor((Math.min(...hv) - 3) / 5) * 5;
+        const hi = Math.max(lo + 10, Math.ceil((Math.max(...hv) + 3) / 5) * 5);
+        hr = { min: lo, max: hi, ticks: [lo, Math.round((lo + hi) / 2), hi] };
+      }
+    }
+    return [
+      Object.assign({ key: "c1", vals: M.c1, base: M.c1Base, baseLabel: t.warmup, unit: M.real ? "%" : "",
+        title: M.real ? t.chartExpr : t.chartTension, sub: M.real ? t.chartExprSub : t.chartTensionSub, alt: M.real ? t.exprAltReal : t.tensionAlt }, c1),
+      Object.assign({ key: "hr", vals: M.hr, base: M.hrBase, baseLabel: M.real ? t.restTitle : t.warmup, unit: " bpm",
+        title: t.chartHr, sub: M.real ? t.chartHrSubReal : t.chartHrSub, alt: M.real ? t.hrAltReal : t.hrAlt }, hr)
+    ];
+  }
+
+  // ---------- expression vs. heart rate, every 30 s ----------
+  // inside = heart rate >= resting x 1.10 (the closed loop's relax threshold); outside = negative expressions
+  // >= warm-up + 8 percentage points (the same step as "a bit tense" on the live tile).
+  function mixWindows(M) {
+    if (M.hrBase === null || M.exprBase === null) return null;
+    const per = Math.max(1, Math.round(WIN_SEC / M.stepSec)), out = [];
+    for (let a = 0; a < M.n; a += per) {
+      const b = Math.min(M.n, a + per) - 1, need = Math.min(2, b - a + 1);
+      const hv = known(M.hr.slice(a, b + 1)), ev = known(M.expr.slice(a, b + 1));
+      if (hv.length < need || ev.length < need) continue;
+      const hrUp = avg(hv) / M.hrBase - 1, faceUp = avg(ev) - M.exprBase;
+      const inner = hrUp >= 0.10, outer = faceUp >= 8;
+      out.push({ a, b, hrUp, faceUp, seg: M.segs[a], kind: inner && outer ? "both" : inner ? "inner" : outer ? "outer" : "calm" });
+    }
+    return out.length >= 2 ? out : null;
+  }
+
+  function mixSection(M) {
+    const W = mixWindows(M), K = t.mixKinds;
+    let body;
+    if (!W) body = `<p class="note">${esc(t.mixNone)}</p>`;
+    else {
+      const share = (k) => Math.round((100 * W.filter((w) => w.kind === k).length) / W.length);
+      const signed = (v, unit) => (v >= 0 ? "+" : "") + Math.round(v) + unit;
+      const tiles = ["both", "inner", "outer", "calm"].map((k) => `
+        <div class="mix-tile mix-${k}"><b>${esc(K[k][0])}</b><span class="mix-p">${esc(t.mixShare.replace("{p}", share(k)))}</span><p>${esc(K[k][1])}</p></div>`).join("");
+      const moments = W.filter((w) => w.kind === "inner" || w.kind === "outer").slice(0, 6);
+      const list = moments.length ? `<ul class="mix-list">${moments.map((w) => `
+        <li><span class="muted">${fmt(w.a * M.stepSec)}–${fmt((w.b + 1) * M.stepSec)}${esc(t.sep + segName(M, w.seg))}</span><b>${esc(K[w.kind][0])}</b><span>${esc(t.mixHr.replace("{v}", signed(w.hrUp * 100, "%")) + t.sep + t.mixFace.replace("{v}", signed(w.faceUp, t.pp)))}</span></li>`).join("")}</ul>`
+        : `<p class="note">${esc(t.mixNoMoments)}</p>`;
+      body = `<div class="mix-grid">${tiles}</div><h3 style="font-size:15px;margin:0">${esc(t.mixMoments)}</h3>${list}`;
+    }
+    return `
+      <section class="card stack" style="gap:16px">
+        <div class="stack" style="gap:4px"><h2 style="font-size:18px">${esc(t.mixTitle)}</h2><p class="note">${esc(t.mixIntro)}</p></div>
+        ${body}
+        <p class="note" style="font-size:12px">${esc(t.mixRule)}</p>
+      </section>`;
+  }
+
   const ICONS = {
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     pace: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/>',
@@ -772,81 +972,94 @@
       </div>`;
   }
 
-  const chartCard = (key, title, sub) => `
+  const chartCard = (c) => `
     <div class="ch-card">
-      <div><b>${esc(title)}</b><span class="muted" style="display:block">${esc(sub)}</span></div>
-      <div class="ch-box" data-chart="${key}"><div class="ch-plot"></div><div class="ch-tip" hidden></div></div>
+      <div><b>${esc(c.title)}</b><span class="muted" style="display:block">${esc(c.sub)}</span></div>
+      <div class="ch-box" data-chart="${c.key}"><div class="ch-plot"></div><div class="ch-tip" hidden></div></div>
     </div>`;
 
   // Charts are drawn after render at the container's real pixel width, so text never scales down.
+  let RM = null, RCH = [];     // report model and chart definitions on screen
   let charts = [], cur = -1;
   function drawReportCharts() {
     charts = [];
     document.querySelectorAll("[data-chart]").forEach((box) => {
-      const c = CHARTS.find((k) => k.key === box.dataset.chart);
-      if (c) charts.push(drawChart(box, c));
+      const c = RCH.find((k) => k.key === box.dataset.chart);
+      if (c && RM) charts.push(drawChart(box, c, RM));
     });
   }
 
-  function drawChart(box, c) {
+  function drawChart(box, c, M) {
     const plot = box.querySelector(".ch-plot"), tip = box.querySelector(".ch-tip");
     const w = Math.max(260, Math.floor(plot.clientWidth)), h = 210, L = 34, R = 12, T = 28, B = 30;
-    const vals = SERIES[c.key], n = vals.length;
-    const x = (i) => L + (i * (w - L - R)) / (n - 1);
-    const y = (v) => T + (1 - (v - c.min) / (c.max - c.min)) * (h - T - B);
-    const pk = vals.indexOf(Math.max(...vals));
-    const line = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-    const [m0, m1] = SERIES.music;
+    const vals = c.vals, n = M.n, span = w - L - R, step = n > 1 ? span / (n - 1) : 0;
+    const x = (i) => (n > 1 ? L + i * step : L + span / 2);
+    const y = (v) => T + (1 - (Math.min(c.max, Math.max(c.min, v)) - c.min) / (c.max - c.min)) * (h - T - B);
+    const pk = peakIndex(vals);
+    // the line breaks where there was no reliable reading
+    const pieces = runsOf(vals.map((v) => v !== null)).filter((r) => r[0]);
+    const pts = (a, b) => { const out = []; for (let i = a; i <= b; i++) out.push(`${x(i).toFixed(1)},${y(vals[i]).toFixed(1)}`); return out; };
+    // music bands: relax and focus in different colors, half a step wider on each side
+    const band = ([m, a, b]) => {
+      const x0 = Math.max(L, x(a) - step / 2), x1 = Math.min(w - R, x(b) + step / 2);
+      return `<rect class="${m === 1 ? "ch-relax" : "ch-focus"}" x="${x0.toFixed(1)}" y="${T - 12}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${h - B - T + 12}" rx="6"/>`
+        + (x1 - x0 > 44 ? `<text class="ch-tick ch-halo" x="${(x0 + 6).toFixed(1)}" y="${h - B - 8}">${esc(modeName(m))}</text>` : "");
+    };
+    const hasBase = c.base !== null && c.base !== undefined;
     plot.innerHTML = `
-      <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" tabindex="0" role="img" aria-label="${esc(c.key === "hr" ? t.hrAlt : t.tensionAlt)}">
-        <rect class="ch-music" x="${x(m0)}" y="${T - 12}" width="${x(m1) - x(m0)}" height="${h - B - T + 12}" rx="6"/>
-        <text class="ch-tick ch-halo" x="${x(m0) + 6}" y="${h - B - 8}">${esc(t.musicOn)}</text>
+      <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" tabindex="0" role="img" aria-label="${esc(c.alt)}">
+        ${runsOf(M.modes).filter((r) => r[0]).map(band).join("")}
         ${c.ticks.map((v) => `<line class="ch-gl" x1="${L}" x2="${w - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ch-tick" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
-        ${c.baseline ? `<line class="ch-base" x1="${L}" x2="${w - R}" y1="${y(c.baseline)}" y2="${y(c.baseline)}"/><text class="ch-tick ch-halo" x="${w - R}" y="${y(c.baseline) - 6}" text-anchor="end">${esc(t.warmup)} ${c.baseline}</text>` : ""}
-        ${SERIES.segs.map(([p, a, b]) => `<text class="ch-tick" x="${(x(a) + x(b)) / 2}" y="${h - 8}" text-anchor="middle">${esc(phaseName(p))}</text>`).join("")}
-        <path class="ch-area" d="M${x(0)},${y(c.min)} L${line.replace(/ /g, " L")} L${x(n - 1)},${y(c.min)} Z"/>
-        <polyline class="ch-line" points="${line}"/>
-        <circle class="ch-dot" cx="${x(pk)}" cy="${y(vals[pk])}" r="4.5"/>
-        <text class="ch-label ch-halo" x="${x(pk)}" y="${y(vals[pk]) - 12}" text-anchor="middle">${esc(t.peak)} ${vals[pk]}</text>
+        ${hasBase ? `<line class="ch-base" x1="${L}" x2="${w - R}" y1="${y(c.base)}" y2="${y(c.base)}"/><text class="ch-tick ch-halo" x="${w - R}" y="${y(c.base) - 6}" text-anchor="end">${esc(c.baseLabel)} ${Math.round(c.base)}</text>` : ""}
+        ${runsOf(M.segs).map(([g, a, b]) => `<text class="ch-tick" x="${(x(a) + x(b)) / 2}" y="${h - 8}" text-anchor="middle">${esc(segName(M, g))}</text>`).join("")}
+        ${pieces.map(([, a, b]) => a === b
+          ? `<circle class="ch-dot" cx="${x(a)}" cy="${y(vals[a])}" r="2.5"/>`
+          : `<path class="ch-area" d="M${x(a)},${y(c.min)} L${pts(a, b).join(" L")} L${x(b)},${y(c.min)} Z"/><polyline class="ch-line" points="${pts(a, b).join(" ")}"/>`).join("")}
+        ${pk >= 0
+          ? `<circle class="ch-dot" cx="${x(pk)}" cy="${y(vals[pk])}" r="4.5"/><text class="ch-label ch-halo" x="${x(pk)}" y="${y(vals[pk]) - 12}" text-anchor="middle">${esc(t.peak)} ${Math.round(vals[pk])}</text>`
+          : `<text class="ch-empty" x="${L + span / 2}" y="${h / 2}" text-anchor="middle">${esc(t.chartEmpty)}</text>`}
         <g class="ch-cross" style="display:none"><line y1="${T - 12}" y2="${h - B}"/><circle class="ch-dot" r="5"/></g>
       </svg>`;
     const svg = plot.querySelector("svg");
     const ch = { svg, tip, x, y, c, w };
     const clampI = (i) => Math.max(0, Math.min(n - 1, i));
+    const start = pk < 0 ? 0 : pk;
     svg.addEventListener("pointermove", (e) => {
       const px = e.clientX - svg.getBoundingClientRect().left;
-      showAt(clampI(Math.round(((px - L) * (n - 1)) / (w - L - R))), ch);
+      showAt(clampI(n > 1 ? Math.round((px - L) / step) : 0), ch);
     });
     svg.addEventListener("pointerleave", hideCross);
-    svg.addEventListener("focus", () => showAt(cur < 0 ? pk : cur, ch));
+    svg.addEventListener("focus", () => showAt(cur < 0 ? start : clampI(cur), ch));
     svg.addEventListener("blur", hideCross);
     svg.addEventListener("keydown", (e) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       e.preventDefault();
-      showAt(clampI((cur < 0 ? pk : cur) + (e.key === "ArrowRight" ? 1 : -1)), ch);
+      showAt(clampI((cur < 0 ? start : cur) + (e.key === "ArrowRight" ? 1 : -1)), ch);
     });
     return ch;
   }
+
+  const cellText = (c, i) => (c.vals[i] === null ? "—" : String(Math.round(c.vals[i] * 10) / 10));
 
   // Crosshair moves in both charts together; one tooltip (in the hovered chart) lists both values.
   function showAt(i, owner) {
     cur = i;
     charts.forEach((ch) => {
-      const g = ch.svg.querySelector(".ch-cross"), cx = ch.x(i);
+      const g = ch.svg.querySelector(".ch-cross"), cx = ch.x(i), v = ch.c.vals[i];
       g.style.display = "";
       const l = g.querySelector("line");
       l.setAttribute("x1", cx); l.setAttribute("x2", cx);
       const d = g.querySelector("circle");
-      d.setAttribute("cx", cx); d.setAttribute("cy", ch.y(SERIES[ch.c.key][i]));
+      d.style.display = v === null ? "none" : "";
+      if (v !== null) { d.setAttribute("cx", cx); d.setAttribute("cy", ch.y(v)); }
       ch.tip.hidden = ch !== owner;
     });
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const row = (val, name) => { const r = el("div", "ch-tip-r"); r.append(el("i"), el("b", null, val), el("span", null, name)); return r; };
     const tip = owner.tip;
     tip.replaceChildren(
-      el("div", "ch-tip-h", `${stageLabel(i)} · ${fmt(i * SERIES.stepSec)}`),
-      row(String(SERIES.tension[i]), t.chartTension),
-      row(SERIES.hr[i] + " bpm", t.chartHr)
+      el("div", "ch-tip-h", `${stageLabel(RM, i)} · ${fmt(i * RM.stepSec)}`),
+      ...RCH.map((c) => row(c.vals[i] === null ? "—" : cellText(c, i) + c.unit, c.title))
     );
     let left = owner.x(i) + 14;
     if (left + tip.offsetWidth > owner.w) left = owner.x(i) - 14 - tip.offsetWidth;
@@ -856,13 +1069,58 @@
     charts.forEach((ch) => { ch.svg.querySelector(".ch-cross").style.display = "none"; ch.tip.hidden = true; });
   }
 
+  function runTitle(run) {
+    if (run.kind === "present") return t.reportSubP;
+    const tr = t.tracks[run.track];
+    const job = tr && tr[1][run.job];
+    return (job ? job + t.sep : "") + t.reportSubI;
+  }
+
+  // The four tiles from a recorded run: [[label, value, note], [icon, 0 ok / 1 watch]]
+  function realStats(M) {
+    const S = M.run.samples, base = M.hrBase, X = t.realStats, eb = M.run.exprBase;
+    const hrs = known(S.map((x) => x[0]));
+    const avgHr = hrs.length ? Math.round(avg(hrs)) : null;
+    const pk = peakIndex(M.hr);
+    const faces = S.filter((x) => x[1] !== null);
+    const tense = eb !== null && eb !== undefined && faces.length ? Math.round((100 * faces.filter((x) => x[1] - eb > 0.08).length) / faces.length) : null;
+    const relax = S.filter((x) => x[2] === 1).length, focus = S.filter((x) => x[2] === 2).length;
+    const high = (v) => v !== null && base !== null && v > base * 1.1;
+    return [
+      [[X.avgHr, avgHr === null ? "—" : String(avgHr), base !== null ? t.stBase.replace("{b}", Math.round(base)) : t.stNoBase], ["heart", high(avgHr) ? 1 : 0]],
+      [[X.peakHr, pk < 0 ? "—" : String(Math.round(M.hr[pk])), pk < 0 ? t.stNone : t.stAt.replace("{at}", fmt(pk * M.stepSec) + t.sep + segName(M, M.segs[pk]))], ["chart", pk >= 0 && high(M.hr[pk]) ? 1 : 0]],
+      [[X.tense, tense === null ? "—" : tense + "%", t.stTenseSub], ["smile", tense !== null && tense > 30 ? 1 : 0]],
+      [[X.music, relax + focus ? fmt(relax + focus) : "—", relax + focus ? t.stMusicSub.replace("{r}", fmt(relax)).replace("{f}", fmt(focus)) : t.stNoMusic], ["music", 0]]
+    ];
+  }
+
+  function realCurveNote(M) {
+    const pk = peakIndex(M.hr), parts = [];
+    if (pk >= 0) {
+      parts.push((M.hrBase !== null ? t.realCurve : t.realCurveNoBase)
+        .replace("{peak}", Math.round(M.hr[pk]))
+        .replace("{at}", fmt(pk * M.stepSec) + t.sep + segName(M, M.segs[pk]))
+        .replace("{base}", Math.round(M.hrBase)));
+    }
+    const ms = M.run.samples.filter((x) => x[2]).length;
+    if (ms) parts.push(t.musicCurve.replace("{m}", fmt(ms)));
+    return parts.join(" ");
+  }
+
+  // A recorded run (this tab) is shown when there is one; "#report?sample" always shows the sample.
   function viewReport() {
     const q = t.qs[state.sel];
-    const rows = SERIES.tension.map((v, i) => `<tr><td>${fmt(i * SERIES.stepSec)}</td><td>${esc(stageLabel(i))}</td><td>${v}</td><td>${SERIES.hr[i]}</td></tr>`).join("");
+    const real = location.hash.includes("sample") ? null : realModel(lastRun());
+    const M = real || sampleModel();
+    RM = M; RCH = chartDefs(M); cur = -1;
+    const rows = Array.from({ length: M.n }, (_, i) => `<tr><td>${fmt(i * M.stepSec)}</td><td>${esc(stageLabel(M, i))}</td><td>${cellText(RCH[0], i)}</td><td>${cellText(RCH[1], i)}</td></tr>`).join("");
+    const used = [1, 2].filter((m) => M.modes.includes(m));
+    const legend = used.length ? `<div class="ch-legend">${used.map((m) => `<span><i class="${m === 1 ? "relax" : "focus"}"></i>${esc(m === 1 ? t.legendRelax : t.legendFocus)}</span>`).join("")}</div>` : "";
+    const tiles = real ? realStats(M).map(([s, meta]) => statTile(s, meta)) : t.stats.map((s, i) => statTile(s, STAT_META[i]));
     return `
     <div class="wrap stack report" style="gap:24px">
       <div class="page-head">
-        <div><h1 class="page-title">${esc(t.reportHead)}</h1><span class="muted" style="font-size:14px">${esc(t.reportSub)}</span></div>
+        <div><h1 class="page-title">${esc(t.reportHead)}</h1><span class="muted" style="font-size:14px">${esc(real ? runTitle(M.run) : t.reportSub)}</span></div>
         <a class="btn primary small" href="#setup">${esc(t.again)}</a>
       </div>
       <section class="card verdict">
@@ -875,26 +1133,26 @@
           </div>
         </div>
         <div class="stack" style="flex:1 1 420px;min-width:0;gap:18px">
-          <p class="summary">${esc(t.summary)}</p>
-          <div class="grid4">${t.stats.map((s, i) => statTile(s, STAT_META[i])).join("")}</div>
+          ${real ? `<p class="note">${esc(t.realNote)}</p>` : `<p class="summary">${esc(t.summary)}</p>`}
+          <div class="grid4">${tiles.join("")}</div>
         </div>
       </section>
 
       <section class="card stack" style="gap:18px">
         <div class="stack" style="gap:4px"><h2 style="font-size:18px">${esc(t.curveTitle)}</h2><p class="note">${esc(t.chartHint)}</p></div>
-        <div class="ch-pair">
-          ${chartCard("tension", t.chartTension, t.chartTensionSub)}
-          ${chartCard("hr", t.chartHr, t.chartHrSub)}
-        </div>
-        <p class="note" style="font-size:14px;color:var(--ink-2)">${esc(t.curveNote)}</p>
+        <div class="ch-pair">${RCH.map(chartCard).join("")}</div>
+        ${legend}
+        <p class="note" style="font-size:14px;color:var(--ink-2)">${esc(real ? realCurveNote(M) : t.curveNote)}</p>
         <details class="tbl">
           <summary>${esc(t.tableShow)}</summary>
           <div class="tbl-scroll"><table>
-            <thead><tr><th>${esc(t.tblTime)}</th><th>${esc(t.tblPhase)}</th><th>${esc(t.chartTension)}</th><th>${esc(t.chartHr)} (bpm)</th></tr></thead>
+            <thead><tr><th>${esc(t.tblTime)}</th><th>${esc(t.tblPhase)}</th><th>${esc(RCH[0].title)}${real ? " (%)" : ""}</th><th>${esc(t.chartHr)} (bpm)</th></tr></thead>
             <tbody>${rows}</tbody>
           </table></div>
         </details>
       </section>
+
+      ${mixSection(M)}
 
       <section class="stack" style="gap:12px">
         <h2 style="font-size:18px">${esc(t.perQ)}</h2>
@@ -941,7 +1199,7 @@
     const f = $("slideFile");
     if (f) f.addEventListener("change", () => { if (f.files[0]) $("slideName").textContent = f.files[0].name; });
     if (r === "report") drawReportCharts();
-    if (r === "interview") { paintExprTile(); paintHr(); paintRest(); paintMusic(); }
+    if (r === "interview" || r === "present") { paintExprTile(); paintHr(); paintRest(); paintMusic(); }
     if (r === "intro") { watchReveal(); updateHero(); }
   }
 
@@ -956,9 +1214,10 @@
     stopSpeaking();
     stopMusic();
     if (r !== "interview" && r !== "present") stopCamera();
+    stopRecording();   // saved before the report reads it
     clearInterval(timerId);
     seconds = 0;
-    if (r !== "interview") endHeart();
+    if (r !== "interview" && r !== "present") endHeart();
     if (r === "interview" || r === "present") {
       if (r === "interview") state.panel = "none";
       if (r === "present") state.phase = "talk";
@@ -966,11 +1225,11 @@
     }
     render();
     window.scrollTo(0, 0);
-    // The interview opens in the waiting room: camera on, about 30 s of resting heart rate, then the
-    // interviewer reads the first question. Without a camera it skips straight to the question.
+    // The interview and the presentation open in the waiting room: camera on, about 30 s of resting heart rate,
+    // then the interviewer reads the first question (or the presentation timer starts). Without a camera it skips ahead.
     // Browsers only allow speech after the user has clicked something on the page;
     // on a direct page load it fails quietly and "Read again" still works.
-    if (r === "interview") enterWaitingRoom();
+    if (r === "interview" || r === "present") enterWaitingRoom();
   }
 
   // ---------- camera ----------
@@ -1096,7 +1355,8 @@
 
   async function analyzeFrame() {
     const video = $("camVideo");
-    if (route() !== "interview" || !video || video.readyState < 2 || !video.videoWidth) return;
+    const r = route();
+    if ((r !== "interview" && r !== "present") || !video || video.readyState < 2 || !video.videoWidth) return;
     const dets = expr.detector.detectForVideo(video, performance.now()).detections;
     if (!dets.length) { expr.face = null; return; }
     const area = (d) => d.boundingBox.width * d.boundingBox.height;
@@ -1151,6 +1411,12 @@
 
   // Writes the live result into the "Expression" tile; with the camera off, the sample value stays.
   function paintExprTile() {
+    const pe = $("pExpr");   // presentation mode: one line in the side card
+    if (pe && expr.status !== "off") {
+      pe.textContent = expr.status === "loading" ? "…"
+        : !expr.face || !expr.probs ? "—"
+        : expr.status === "live" ? t.expr.levels[exprLevel()] : t.expr.warm;
+    }
     const tile = $("mExpr");
     if (!tile || expr.status === "off") return;
     const E = t.expr;
@@ -1180,7 +1446,7 @@
     const ctx = cv.getContext("2d");
     ctx.clearRect(0, 0, w, h);
     const f = expr.face;
-    if (!f || !expr.probs || route() !== "interview") return;
+    if (!f || !expr.probs || (route() !== "interview" && route() !== "present")) return;
     const scale = Math.max(w / f.vw, h / f.vh);
     const ox = (w - f.vw * scale) / 2, oy = (h - f.vh * scale) / 2;
     const size = f.size * scale;
@@ -1219,14 +1485,15 @@
   const questionNo = () => (state.session ? state.session.idx : 0);
 
   async function enterWaitingRoom() {
+    const where = route();
     HR.baseline = null; HR.alertPct = 0; HR.quietQ = -1; HR.high = 0;
     await openCamera();
-    if (route() !== "interview") { stopCamera(); return; }
-    if (!state.camStream) { HR.status = "off"; render(); speakFirst(); return; }
+    if (route() !== where) { stopCamera(); return; }
+    if (!state.camStream) { HR.status = "off"; render(); afterRest(); return; }
     HR.status = "rest"; HR.readings = []; HR.restStart = performance.now(); HR.faceSeen = false;
     render();
     startExpression();
-    if (state.form.relax && coach) coach.prepareMusic();
+    if (state.form.relax && coach && where === "interview") coach.prepareMusic();   // no music prompt while presenting
     HR.restTimer = setInterval(() => {
       const sec = (performance.now() - HR.restStart) / 1000;
       if (sec >= REST.maxSec || (sec >= REST.minSec && HR.readings.length >= REST.minReadings)) finishRest(true);
@@ -1239,7 +1506,15 @@
     const ok = HR.readings.length >= 5;
     HR.baseline = ok ? HR.readings.reduce((a, b) => a + b, 0) / HR.readings.length : null;
     HR.status = state.camStream ? "live" : "off";
-    if (thenSpeak) { render(); speakFirst(); }
+    if (thenSpeak) { render(); afterRest(); }
+  }
+  // After the waiting room: start recording; the interviewer reads the first question, or the presentation timer starts.
+  function afterRest() {
+    const r = route();
+    if (r !== "interview" && r !== "present") return;
+    startRecording();
+    if (r === "interview") speakFirst();
+    else { seconds = 0; const el = $("timer"); if (el) el.textContent = fmt(0); }
   }
   function speakFirst() { setTimeout(() => { if (route() === "interview") speak(); }, 300); }
   function endHeart() {
@@ -1271,8 +1546,11 @@
   }
 
   function paintHr() {
+    if (HR.status === "off") return;
+    const ph = $("pHr");   // presentation mode
+    if (ph) ph.textContent = HR.status === "rest" ? t.hrRest : HR.hr !== null ? Math.round(HR.hr) + " bpm" : "—";
     const tile = $("mHr");
-    if (!tile || HR.status === "off") return;
+    if (!tile) return;
     const v = tile.querySelector(".v"), sub = tile.querySelector(".sub");
     v.textContent = HR.hr !== null ? Math.round(HR.hr) : "—";
     const up = HR.baseline !== null ? HR.baseline * 1.1 : Infinity;
