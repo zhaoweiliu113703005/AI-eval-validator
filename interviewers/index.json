@@ -1,0 +1,34 @@
+{
+ "business": [
+  "neutral.png",
+  "blink.png",
+  "read.png",
+  "glance.png"
+ ],
+ "finance": [
+  "neutral.png",
+  "talk.png",
+  "blink.png",
+  "smile.png",
+  "read.png"
+ ],
+ "hr": [
+  "neutral.png",
+  "talk.png",
+  "read.png",
+  "glance.png"
+ ],
+ "policy": [
+  "neutral.png",
+  "talk.png",
+  "blink.png",
+  "smile.png",
+  "read.png"
+ ],
+ "software": [
+  "neutral.png",
+  "talk.png",
+  "smile.png",
+  "read.png"
+ ]
+}

@@ -48,14 +48,14 @@
       step3: "3　分析項目", relaxOpt: "偵測到我很緊張時，提示我可以一邊回答、一邊播放依心率調整的音樂（需戴耳機）",
       privacy: "鏡頭畫面只在你的瀏覽器裡分析，不會上傳；只有你上傳的檔案和文字（履歷、職缺說明、逐字稿）會送給 AI 出題與評分。",
       startI: "開始模擬面試", startP: "開始報告練習", starting: "正在準備題目…", qLabel: "第 {n} 題",
-      sensors: [["表情辨識", "自訓練 CNN"], ["眼神接觸", "MediaPipe 臉部偵測"], ["心率偵測", "rPPG，只用鏡頭"], ["語音分析", "語速、贅字、緊張程度"]],
+      sensors: [["表情辨識", "自訓練 CNN"], ["眼神接觸", "MediaPipe 臉部偵測"], ["心率偵測", "rPPG，只用鏡頭"], ["語音分析", "即時逐字稿、語速、贅字"]],
       on: "已開啟",
       end: "結束並看報告",
       steps: ["自我介紹", "應徵動機", "行為題", "專業知識", "履歷深入"],
       ivName: "AI 面試官", ivListen: "聆聽中", ivSpeak: "說話中",
       local: "影像只在本機分析", hrTag: "額頭區域：心率偵測", recording: "作答中", camOn: "開啟鏡頭", camOff: "關閉鏡頭", camFail: "無法開啟鏡頭，請檢查瀏覽器權限。",
       followTag: "第 3 題・追問", question: "你提到期限很趕，最後的結果是什麼？你怎麼知道這個做法有效？",
-      liveTx: "即時逐字稿", answer: "那時候離交件只剩兩天，我先把工作拆成三塊，然後……",
+      liveTx: "即時逐字稿",
       stop: "停止作答", repeat: "再唸一次題目",
       alertTitle: "你好像有點緊張", alertBody: "心率比暖身時高出約 20%，聲音也偏急。要不要一邊回答，一邊在背景播放輕柔的放鬆音樂？",
       listen: "播放放鬆音樂", keepGoing: "不用了",
@@ -79,8 +79,8 @@
       listenTitle: "AI 正在聆聽，不會打斷你", listenBody: "請把報告完整講完。AI 會記下你的內容和投影片重點，結束後再提問。",
       done: "我講完了，開始提問", qaTitle: "AI 根據你的報告提出 3 個問題", redo: "重新報告", answerBtn: "開始回答",
       qa: [["問題 1・目前", "你提到表情辨識是自己訓練的，訓練資料的「緊張」標籤是怎麼定義的？"], ["問題 2", "如果使用者在報告時一直移動，心率偵測的準確度會受到什麼影響？"], ["問題 3", "你們怎麼驗證放鬆音樂真的有效果？"]],
-      pMetrics: [["眼神接觸", "64%"], ["表情", "放鬆"], ["照念投影片", "2 次"], ["語速", "適中"], ["心率", "91 bpm"]],
-      pNote: "「照念投影片」比對你說的話和投影片文字的重複程度。",
+      pMetrics: [["眼神接觸", "—"], ["表情", "—"], ["語速", "—"], ["心率", "—"]],
+      pNote: "眼神接觸以臉是否正對鏡頭估計；語速來自即時逐字稿。",
       reportHead: "回饋報告", reportSub: "投資銀行部暑期實習・模擬面試", again: "再練一次",
       total: "總分", delta: "比上次 +0.8",
       summary: "內容有具體經驗，結構清楚；主要可以加強的是講出結果與數字，以及第 3 題開始的緊張感。",
@@ -105,6 +105,18 @@
         ["第 4 題・財金專業", "三表連動", "7.5", "折舊增加 10 元，三張財務報表會怎麼變？", "正確說出淨利下降與現金流量表加回折舊，觀念正確。", "現金應該也會減少吧", "忽略了稅盾效果：折舊增加會讓所得稅減少，現金其實是增加的。", "淨利減少〔稅後金額〕，但折舊是非現金費用要加回，加上稅盾，現金反而增加〔折舊 × 稅率〕。", ["觀念大致正確", "漏掉稅盾"]],
         ["第 5 題・履歷深入", "個案競賽的貢獻", "7.9", "你在個案競賽中的具體貢獻是什麼？", "清楚說出自己負責財務模型，以及團隊最後的名次。", "我主要是幫忙做一些分析", "「幫忙」會讓貢獻聽起來很小，可以直接說明你負責的部分與成果。", "我負責建立〔請填入：模型或分析名稱〕，找出〔請填入：關鍵發現〕，成為我們提案的核心論點。", ["有成果", "用詞可更主動"]]
       ],
+      levelNames: ["低", "中", "偏高"], paceUnit: "字/分", paceNames: ["偏慢", "適中", "偏快"], eyeSub: "臉正對鏡頭的時間", paceSub: "這一題的語速",
+      stEye: "眼神接觸", stEyeSub: "臉正對鏡頭的時間（估計）", stPace: "平均語速", stFill: "贅字", stFillSub: "最多：{w}", stNoSpeech: "沒有作答紀錄",
+      presHint: "請在另一個視窗播放簡報，這裡會即時把你講的話轉成文字；講完後教授會依內容提問。", presTx: "報告逐字稿",
+      presDone: "我講完了，開始提問", presMaking: "教授正在看你的報告內容出題…", qaTitleN: "教授根據你的報告提出 {n} 個問題", presNoTalk: "還沒有聽到報告內容，請先講一段再結束。",
+      presEnd: "問題就到這裡，謝謝你的報告。", profName: "AI 教授",
+      ansStart: "開始作答", ansDone: "完成作答", ansThinking: "面試官思考中…", ansSpeaking: "面試官說話中…",
+      ansListening: "聆聽中：說完請按「完成作答」", ansEmpty: "沒有聽到回答，請再說一次。", txIdle: "面試官唸完題目後會開始聆聽，你說的話會即時出現在這裡。",
+      sttLoading: "語音辨識模型下載中 {p}%（第一次約 200 MB，之後瀏覽器會記住）", sttFail: "語音辨識無法使用，請直接打字作答。", typePh: "在這裡輸入你的回答",
+      micFail: "無法使用麥克風，請檢查瀏覽器權限；也可以直接打字作答。", followLabel: "第 {n} 題・追問",
+      ivEnd: "今天的面試就到這裡，謝謝你。", ended: "面試結束，辛苦了！", toReport: "看回饋報告",
+      aiLoading: "AI 正在依你的回答評分、寫逐題回饋，大約 10 到 30 秒…", aiFail: "AI 回饋暫時無法產生（{r}），下面顯示的是範例。",
+      realNoteAi: "心率、表情與音樂是這次練習的實際量測；總分與逐題回饋由 AI 依你的回答產生。", shortNoteAi: "這次練習不到 30 秒，下面的心率與表情圖是範例；總分與逐題回饋由 AI 依你的回答產生。", fuOnce: "・追問 1 次", noAnswers: "這次沒有作答紀錄，下面的逐題回饋是範例。",
       reportSubI: "模擬面試", reportSubP: "課堂報告", sep: "・",
       chartExpr: "表情緊繃程度", chartExprSub: "負面表情比例 %・虛線是暖身時（表情辨識 CNN）",
       chartHrSubReal: "bpm・虛線是等候室的平靜心率", chartEmpty: "這段時間沒有可靠的讀數",
@@ -173,14 +185,14 @@
       step3: "3　Analysis", relaxOpt: "When I seem very nervous, offer music that adjusts to my heart rate while I keep answering (headphones needed)",
       privacy: "Camera video is analyzed only in your browser and never uploaded. Only your uploaded files and text (resume, job description, transcript) are sent to the AI for questions and scoring.",
       startI: "Start mock interview", startP: "Start presentation practice", starting: "Preparing questions…", qLabel: "Question {n}",
-      sensors: [["Facial expression", "Self-trained CNN"], ["Eye contact", "MediaPipe face detection"], ["Heart rate", "rPPG, camera only"], ["Voice analysis", "Pace, fillers, nervousness"]],
+      sensors: [["Facial expression", "Self-trained CNN"], ["Eye contact", "MediaPipe face detection"], ["Heart rate", "rPPG, camera only"], ["Voice analysis", "Live transcript, pace, fillers"]],
       on: "On",
       end: "End and see report",
       steps: ["Intro", "Motivation", "Behavioral", "Technical", "Resume"],
       ivName: "AI interviewer", ivListen: "Listening", ivSpeak: "Speaking",
       local: "Video analyzed on this device only", hrTag: "Forehead: heart rate", recording: "Answering", camOn: "Turn on camera", camOff: "Turn off camera", camFail: "Couldn’t open the camera. Check your browser permissions.",
       followTag: "Question 3 · Follow-up", question: "You mentioned a tight deadline. What was the final outcome, and how do you know it worked?",
-      liveTx: "Live transcript", answer: "We only had two days left, so I first split the work into three parts, and then…",
+      liveTx: "Live transcript",
       stop: "Stop answering", repeat: "Repeat question",
       alertTitle: "You seem a bit nervous", alertBody: "Your heart rate is about 20% above your warm-up level, and your voice sounds rushed. Want some soft relaxing music in the background while you keep answering?",
       listen: "Play relaxing music", keepGoing: "No thanks",
@@ -204,8 +216,8 @@
       listenTitle: "The AI is listening and won’t interrupt", listenBody: "Give your full presentation. The AI notes your content and slide highlights, then asks questions at the end.",
       done: "I’m done, start Q&A", qaTitle: "The AI has 3 questions about your presentation", redo: "Present again", answerBtn: "Start answering",
       qa: [["Question 1 · Current", "You said the expression model is self-trained. How did you define the “nervous” label in your data?"], ["Question 2", "If the user keeps moving while presenting, how does that affect heart rate accuracy?"], ["Question 3", "How will you verify that the relaxing music actually works?"]],
-      pMetrics: [["Eye contact", "64%"], ["Expression", "Relaxed"], ["Reading slides", "2 times"], ["Pace", "Good"], ["Heart rate", "91 bpm"]],
-      pNote: "“Reading slides” compares what you say with the text on your slides.",
+      pMetrics: [["Eye contact", "—"], ["Expression", "—"], ["Pace", "—"], ["Heart rate", "—"]],
+      pNote: "Eye contact is estimated from whether your face points at the camera; pace comes from the live transcript.",
       reportHead: "Feedback report", reportSub: "Investment Banking Summer Intern · Mock interview", again: "Practice again",
       total: "Overall", delta: "+0.8 vs. last time",
       summary: "Your answers include concrete experiences and clear structure. Focus on stating results with numbers, and on the nervousness that starts at question 3.",
@@ -230,6 +242,18 @@
         ["Q4 · Finance", "Linking the three statements", "7.5", "If depreciation rises by 10, how do the three statements change?", "You correctly said net income falls and depreciation is added back in the cash flow statement.", "cash should go down too, right", "You missed the tax shield: higher depreciation lowers taxes, so cash actually increases.", "Net income falls by [after-tax amount], but depreciation is non-cash and added back; with the tax shield, cash rises by [depreciation × tax rate].", ["Mostly correct", "Missed tax shield"]],
         ["Q5 · Resume", "Your role in a case competition", "7.9", "What exactly did you contribute in the case competition?", "You clearly said you built the financial model and shared the team’s final ranking.", "I mainly helped with some analysis", "“Helped” makes your role sound small. State what you owned and what it achieved.", "I built [Fill in: model or analysis], which revealed [Fill in: key finding] and became the core of our pitch.", ["Has results", "Use stronger verbs"]]
       ],
+      levelNames: ["Low", "Medium", "High"], paceUnit: "wpm", paceNames: ["Slow", "Good", "Fast"], eyeSub: "Time facing the camera", paceSub: "Pace of this answer",
+      stEye: "Eye contact", stEyeSub: "Time facing the camera (estimate)", stPace: "Avg. pace", stFill: "Fillers", stFillSub: "Most: {w}", stNoSpeech: "No answers recorded",
+      presHint: "Play your slides in another window. What you say is transcribed here live; when you finish, the professor asks questions about it.", presTx: "Presentation transcript",
+      presDone: "I’m done, start Q&A", presMaking: "The professor is reading your talk and preparing questions…", qaTitleN: "The professor has {n} questions about your presentation", presNoTalk: "I haven’t heard your presentation yet. Please speak for a while first.",
+      presEnd: "That’s all my questions. Thank you for your presentation.", profName: "AI professor",
+      ansStart: "Start answering", ansDone: "Done answering", ansThinking: "The interviewer is thinking…", ansSpeaking: "The interviewer is speaking…",
+      ansListening: "Listening: press “Done answering” when you finish", ansEmpty: "I didn’t catch an answer. Please try again.", txIdle: "After the interviewer reads the question, it starts listening and your words appear here live.",
+      sttLoading: "Downloading the speech model {p}% (about 200 MB the first time; the browser keeps it)", sttFail: "Speech recognition isn’t available. Please type your answer.", typePh: "Type your answer here",
+      micFail: "Couldn’t use the microphone. Check browser permissions, or type your answer.", followLabel: "Question {n} · Follow-up",
+      ivEnd: "That’s all for today’s interview. Thank you.", ended: "Interview finished. Well done!", toReport: "See feedback report",
+      aiLoading: "The AI is scoring your answers and writing feedback, about 10 to 30 seconds…", aiFail: "AI feedback isn’t available right now ({r}). A sample is shown below.",
+      realNoteAi: "Heart rate, expression, and music are measured from this session; the score and per-question feedback are written by the AI from your answers.", shortNoteAi: "This session was under 30 seconds, so the heart-rate and expression charts below are samples; the score and per-question feedback are written by the AI from your answers.", fuOnce: " · 1 follow-up", noAnswers: "No answers were recorded this time, so the per-question feedback below is a sample.",
       reportSubI: "Mock interview", reportSubP: "Class presentation", sep: " · ",
       chartExpr: "Facial tension", chartExprSub: "Share of negative expressions, % · dashed line is your warm-up (expression CNN)",
       chartHrSubReal: "bpm · dashed line is your waiting-room resting rate", chartEmpty: "No reliable readings in this period",
@@ -268,7 +292,7 @@
     session: null,        // { id, questions: [{ id, stage, text }], idx, mock } from /api/start; null = sample question
     // Setup form values, kept here so re-rendering (mode / language switch) doesn't wipe what the user typed.
     // These are what the backend /api/start call will need.
-    form: { track: 0, job: 0, jd: "", resume: "", speakLang: "", qcount: 3, relax: true },  // speakLang "" = follow UI language; report uses the same language
+    form: { track: 0, job: 0, jd: "", resume: "", speakLang: "", qcount: 3, relax: true, course: "" },  // speakLang "" = follow UI language; report uses the same language
     files: { jd: null, resume: null },  // attached File objects, sent as-is to the backend (see buildStartForm)
     camStream: null,
     camError: false
@@ -309,35 +333,70 @@
       ${state.camError ? `<p class="note" role="alert">${esc(t.camFail)}</p>` : ""}`;
   }
 
-  // ---------- AI interviewer ----------
-  // Pre-generated files in assets/interviewer (made with tools/gen_interviewer.py, no API call at runtime).
-  // Two muted loops are stacked: "idle" while listening, "talk" while the question is read aloud.
-  // Both loops start and end on the portrait frame, so switching between them looks smooth.
-  // Any file that is missing is hidden, and the tile falls back to the portrait or a plain placeholder.
-  const IV = "assets/interviewer/";
+  // ---------- AI interviewer: pre-generated expression images stacked on top of each other ----------
+  // interviewers/<id>/ holds neutral / talk / blink / smile / read / glance (made once with Agnes img2img and
+  // checked by hand; nothing is generated while practising). interviewers/index.json lists what exists.
+  // neutral stays at the bottom; one other expression at a time is shown on top of it:
+  //   speaking -> mouth flaps between talk and neutral; idle -> blinks every 3.5-7 s; now and then a look down at
+  //   the resume (while the user answers) or at the laptop; smile after a good answer.
+  // One interviewer per field; the professor asks the questions in presentation mode. Each has a fixed voice.
+  const IV_DIR = "interviewers/";
+  const IV_IDS = ["finance", "business", "software", "hr", "policy", "intl"];
+  const IV_VOICE = { finance: [0.88, 1.0], business: [0.92, 1.06], software: [0.9, 1.0], hr: [0.95, 0.94], policy: [0.87, 0.94], intl: [0.93, 1.06], professor: [0.9, 0.96] };
+  const IVS = { list: null, face: "neutral", flap: 0, nextBlink: 0, nextLook: 0, lookUntil: 0, smileUntil: 0 };
   let ivTalking = false;
+  fetch(IV_DIR + "index.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+    .then((j) => { IVS.list = j || {}; if (route() === "interview" || route() === "present") render(); });
+  const ivId = () => (route() === "present" ? "professor" : IV_IDS[state.form.track] || "finance");
+  const ivHas = (e) => !!(IVS.list && IVS.list[ivId()] && IVS.list[ivId()].includes(e + ".png"));
   function interviewerBlock() {
+    const id = ivId(), files = (IVS.list && IVS.list[id]) || [];
+    const imgs = files.includes("neutral.png")
+      ? files.map((f) => `<img class="iv-media iv-face${f === "neutral.png" ? " base" : ""}" data-e="${f.replace(".png", "")}" src="${IV_DIR}${id}/${f}" alt="">`).join("") : "";
     return `
       <div class="cam iv ${ivTalking ? "talking" : ""}" id="iv">
         <div class="iv-ph" aria-hidden="true">AI</div>
-        <img class="iv-media" src="${IV}portrait.png" alt="">
-        <video class="iv-media iv-idle" src="${IV}idle.mp4" muted loop playsinline autoplay preload="auto" aria-hidden="true"></video>
-        <video class="iv-media iv-talk" src="${IV}talk.mp4" muted loop playsinline preload="auto" aria-hidden="true"></video>
-        <div class="tags"><span class="tag">${esc(t.ivName)}</span></div>
+        ${imgs}
+        <div class="tags"><span class="tag">${esc(route() === "present" ? t.profName : t.ivName)}</span></div>
         <div class="rec"><span class="iv-dot"></span><span id="ivState">${esc(ivTalking ? t.ivSpeak : t.ivListen)}</span></div>
       </div>`;
   }
+  function ivShow(e) {
+    IVS.face = e;
+    document.querySelectorAll("#iv .iv-face").forEach((img) => img.classList.toggle("on", img.dataset.e === e && e !== "neutral"));
+  }
+  const ivBase = () => (performance.now() < IVS.smileUntil && ivHas("smile") ? "smile" : "neutral");
   function setTalking(on) {
     ivTalking = on;
+    clearTimeout(IVS.flap);
     const box = $("iv");
-    if (!box) return;
-    box.classList.toggle("talking", on);
-    $("ivState").textContent = on ? t.ivSpeak : t.ivListen;
-    const v = box.querySelector(".iv-talk");
-    if (!v) return;
-    if (on) { v.currentTime = 0; v.play().catch(() => {}); }
-    else v.pause();
+    if (box) { box.classList.toggle("talking", on); $("ivState").textContent = on ? t.ivSpeak : t.ivListen; }
+    if (!on) { ivShow(ivBase()); return; }
+    IVS.lookUntil = 0;
+    const flap = () => {   // mouth open / closed at a speech-like, slightly irregular rhythm
+      if (!ivTalking) return;
+      if (ivHas("talk")) ivShow(IVS.face === "talk" || Math.random() < 0.15 ? ivBase() : "talk");
+      IVS.flap = setTimeout(flap, 110 + Math.random() * 120);
+    };
+    flap();
   }
+  setInterval(() => {   // blinks and looks while not speaking
+    if (!$("iv") || ivTalking) return;
+    const now = performance.now();
+    if (IVS.lookUntil) { if (now >= IVS.lookUntil) { IVS.lookUntil = 0; ivShow(ivBase()); } return; }
+    if (now >= IVS.nextBlink) {
+      IVS.nextBlink = now + 3500 + Math.random() * 3500;
+      if (ivHas("blink")) { ivShow("blink"); setTimeout(() => { if (!ivTalking && IVS.face === "blink") ivShow(ivBase()); }, 180); }
+      return;
+    }
+    if (now >= IVS.nextLook) {
+      IVS.nextLook = now + 9000 + Math.random() * 9000;
+      const e = ANS.mode === "listening" ? "read" : "glance";
+      if (ivHas(e)) { ivShow(e); IVS.lookUntil = now + 1400 + Math.random() * 1200; }
+      return;
+    }
+    if (IVS.face !== "blink" && IVS.face !== ivBase()) ivShow(ivBase());
+  }, 250);
   // error events don't bubble, so listen in the capture phase
   document.addEventListener("error", (e) => {
     if (e.target.classList && e.target.classList.contains("iv-media")) e.target.classList.add("missing");
@@ -349,10 +408,24 @@
   // so the page always works.
   function currentQuestion() {
     const ses = state.session;
-    const q = ses && ses.questions[ses.idx];
+    const q = ses && ses.questions[Math.min(ses.idx, ses.questions.length - 1)];
     if (!q) return { tag: t.followTag, text: t.question, stage: 3 };
     const stage = q.stage || ses.idx + 1;
+    if (ses.follow) return { tag: t.followLabel.replace("{n}", stage), text: ses.follow, stage };
     return { tag: t.qLabel.replace("{n}", stage), text: q.text, stage };
+  }
+  // Language the interview is held in (questions, speech recognition, report)
+  const practiceLang = () => state.form.speakLang || state.lang;
+  // Interview state per session: idx = main question, follow = follow-up text being answered, used = follow-ups used,
+  // answers = [{ question_id, question, transcript }] for the report.
+  function newSession(data) {
+    return { id: data.session_id || "", questions: data.questions, idx: 0, mock: !!data.mock,
+      follow: null, used: 0, answers: [], done: false, report: null };
+  }
+  // Without the backend (or opening #interview directly) the sample questions are used, so answering still works.
+  function ensureSession() {
+    if (state.session) return;
+    state.session = newSession({ mock: true, questions: t.qs.map((q, i) => ({ id: `q${i + 1}`, stage: i + 1, text: q[3] })) });
   }
 
   async function startInterview(btn) {
@@ -367,7 +440,7 @@
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.questions) && data.questions.length) {
-          state.session = { id: data.session_id, questions: data.questions, idx: 0, mock: !!data.mock };
+          state.session = newSession(data);
         }
       }
     } catch (e) {
@@ -619,7 +692,7 @@
               <div class="docs">${docBox("resume")}${docBox("jd")}</div>
               <span class="note doc-note">${esc(t.fileTypes)}</span>
             ` : `
-              <label class="field">${esc(t.course)}<input placeholder="${esc(t.coursePh)}"></label>
+              <label class="field">${esc(t.course)}<input placeholder="${esc(t.coursePh)}" data-field="course" value="${esc(state.form.course || "")}"></label>
               <div class="drop">
                 <label class="btn small" for="slideFile">${uploadIcon}${esc(t.upload)}</label>
                 <input type="file" id="slideFile" accept=".pptx,.pdf" hidden>
@@ -688,8 +761,7 @@
           <div class="call">${interviewerBlock()}<div>${camBlock(false)}</div></div>
           <div class="card stack">
             <div class="ask"><span class="avatar">AI</span><div><span class="muted">${esc(cq.tag)}</span><p>${esc(cq.text)}</p></div></div>
-            <div class="tx"><span class="muted" style="display:block">${esc(t.liveTx)}</span>${esc(t.answer)}</div>
-            <div class="acts"><button type="button" class="btn dark"><span class="rec-dot"></span>${esc(t.stop)}</button><button type="button" class="btn" data-action="speak">${esc(t.repeat)}</button></div>
+            ${answerBlock()}
           </div>
         </section>
         <aside class="col-side">
@@ -697,11 +769,11 @@
           <div class="card stack">
             <h2 style="font-size:15px">${esc(t.liveTitle)}</h2>
             <div class="grid2" style="gap:10px">
-              ${t.metrics.map((m, i) => `<div class="metric"${i === 1 ? ' id="mExpr"' : i === 2 ? ' id="mHr"' : ""}><span class="muted">${esc(m[0])}</span><span class="v ${m[3] ? "warn" : ""}">${esc(m[1])}</span><span class="muted sub" style="font-size:12px">${esc(m[2])}</span></div>`).join("")}
+              ${t.metrics.map((m, i) => `<div class="metric"${["mEye", "mExpr", "mHr", "mPace"][i] ? ` id="${["mEye", "mExpr", "mHr", "mPace"][i]}"` : ""}><span class="muted">${esc(m[0])}</span><span class="v ${m[3] ? "warn" : ""}">${esc(m[1])}</span><span class="muted sub" style="font-size:12px">${esc(m[2])}</span></div>`).join("")}
             </div>
             <div class="stack" style="gap:6px">
-              <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">${esc(t.tension)}</span><b style="color:var(--warn)">${esc(t.high)}</b></div>
-              <div class="meter"><div style="width:78%"></div></div>
+              <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">${esc(t.tension)}</span><b id="tenseLvl" style="color:var(--warn)">${esc(t.high)}</b></div>
+              <div class="meter"><div id="tenseBar" style="width:78%"></div></div>
               <span class="muted" style="font-size:12px">${esc(t.tensionNote)}</span>
             </div>
           </div>
@@ -721,33 +793,29 @@
       </div>
       <div class="row">
         <section class="col-main">
-          <div class="slide">
-            <div class="slide-body"><small>${esc(t.slideNo)}</small><strong>${esc(t.slideTitle)}</strong><span>${esc(t.slideBody)}</span></div>
-            <div class="slide-foot">
-              <div class="acts">
-                <button type="button" class="icon-btn" aria-label="${esc(t.prev)}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
-                <button type="button" class="icon-btn" aria-label="${esc(t.next)}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
-              </div>
-              <span class="muted" style="font-size:14px">${esc(t.elapsed)} <span id="timer">${fmt(seconds)}</span>・${esc(t.suggest)}</span>
-            </div>
-          </div>
           ${talk ? `
-            <div class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px">
-              <div style="max-width:520px"><b style="font-size:16px">${esc(t.listenTitle)}</b><p class="note" style="font-size:14px;color:var(--ink-2)">${esc(t.listenBody)}</p></div>
-              <button type="button" class="btn dark" data-action="toQa">${esc(t.done)}</button>
-            </div>` : `
+            <div class="slide">
+              <div class="slide-body"><small>${esc(t.presentSub)}</small><strong>${esc(state.form.course || t.courseName)}</strong><span>${esc(t.presHint)}</span></div>
+              <div class="slide-foot"><span class="muted" style="font-size:14px">${esc(t.elapsed)} <span id="timer">${fmt(seconds)}</span>・${esc(t.suggest)}</span></div>
+            </div>
             <div class="card stack">
-              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">${esc(t.qaTitle)}</b><button type="button" class="btn small" data-action="toTalk">${esc(t.redo)}</button></div>
-              ${t.qa.map((q, i) => `<div class="q ${i === 0 ? "on" : ""}"><span class="muted">${esc(q[0])}</span><span>${esc(q[1])}</span></div>`).join("")}
-              <div><button type="button" class="btn dark"><span class="rec-dot"></span>${esc(t.answerBtn)}</button></div>
-            </div>`}
+              <div><b style="font-size:16px">${esc(t.listenTitle)}</b><p class="note" style="font-size:14px;color:var(--ink-2)">${esc(t.listenBody)}</p></div>
+              ${transcriptBox(t.presTx)}
+              <p class="note tx-note" id="txNote" role="status"></p>
+              <div class="acts"><button type="button" class="btn dark" data-action="toQa"${ANS.mode === "thinking" ? " disabled" : ""}>${esc(ANS.mode === "thinking" ? t.presMaking : t.presDone)}</button></div>
+            </div>` : `
+            <div class="call">${interviewerBlock()}<div class="card stack" style="gap:10px">
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">${esc(t.qaTitleN.replace("{n}", state.session ? state.session.questions.length : 3))}</b><button type="button" class="btn small" data-action="toTalk">${esc(t.redo)}</button></div>
+              ${(state.session ? state.session.questions : []).map((q, i) => `<div class="q ${i === state.session.idx ? "on" : ""}"><span class="muted">${esc(t.qLabel.replace("{n}", i + 1))}</span><span>${esc(q.text)}</span></div>`).join("")}
+            </div></div>
+            <div class="card stack">${answerBlock()}</div>`}
         </section>
         <aside class="col-side">
           ${HR.status === "rest" ? restCard() : ""}
           ${camBlock(true)}
           <div class="card stack" style="gap:12px">
             <h2 style="font-size:15px">${esc(t.liveTitle)}</h2>
-            ${t.pMetrics.map((m, i) => `<div class="kv"><span style="color:var(--ink-2)">${esc(m[0])}</span><b${i === 1 ? ' id="pExpr"' : i === 4 ? ' id="pHr"' : ""}>${esc(m[1])}</b></div>`).join("")}
+            ${t.pMetrics.map((m, i) => `<div class="kv"><span style="color:var(--ink-2)">${esc(m[0])}</span><b id="${["pEye", "pExpr", "pPace", "pHr"][i]}">${esc(m[1])}</b></div>`).join("")}
             <p class="note" style="font-size:12px">${esc(t.pNote)}</p>
           </div>
         </aside>
@@ -781,7 +849,7 @@
     stopRecording();
     REC.run = {
       kind: route(), start: Date.now(), track: state.form.track, job: state.form.job,
-      hrBase: HR.baseline, exprBase: expr.baseline, samples: []
+      hrBase: HR.baseline, exprBase: expr.baseline, samples: [], speechSec: 0, speech: ""
     };
     REC.timer = setInterval(recordTick, 1000);
   }
@@ -792,7 +860,8 @@
     const neg = expr.status === "live" && expr.face && expr.probs ? negativeShare(expr.probs) : null;
     const music = musicTick && MUS.mode ? (MUS.mode === "relax" ? 1 : 2) : 0;
     const seg = r.kind === "present" ? (state.phase === "talk" ? 0 : 1) : questionNo();
-    r.samples.push([HR.hr === null ? null : Math.round(HR.hr * 10) / 10, neg === null ? null : Math.round(neg * 1000) / 1000, music, seg]);
+    const eye = expr.status === "live" || expr.status === "warm" ? (expr.face ? (expr.facing === null ? null : expr.facing ? 1 : 0) : 0) : null;
+    r.samples.push([HR.hr === null ? null : Math.round(HR.hr * 10) / 10, neg === null ? null : Math.round(neg * 1000) / 1000, music, seg, eye]);
     if (r.samples.length % 10 === 0) saveRun();
   }
   function saveRun() {
@@ -1090,7 +1159,20 @@
       [[X.avgHr, avgHr === null ? "—" : String(avgHr), base !== null ? t.stBase.replace("{b}", Math.round(base)) : t.stNoBase], ["heart", high(avgHr) ? 1 : 0]],
       [[X.peakHr, pk < 0 ? "—" : String(Math.round(M.hr[pk])), pk < 0 ? t.stNone : t.stAt.replace("{at}", fmt(pk * M.stepSec) + t.sep + segName(M, M.segs[pk]))], ["chart", pk >= 0 && high(M.hr[pk]) ? 1 : 0]],
       [[X.tense, tense === null ? "—" : tense + "%", t.stTenseSub], ["smile", tense !== null && tense > 30 ? 1 : 0]],
-      [[X.music, relax + focus ? fmt(relax + focus) : "—", relax + focus ? t.stMusicSub.replace("{r}", fmt(relax)).replace("{f}", fmt(focus)) : t.stNoMusic], ["music", 0]]
+      [[X.music, relax + focus ? fmt(relax + focus) : "—", relax + focus ? t.stMusicSub.replace("{r}", fmt(relax)).replace("{f}", fmt(focus)) : t.stNoMusic], ["music", 0]],
+      ...speechStats(M.run)
+    ];
+  }
+  function speechStats(run) {
+    const eyes = run.samples.map((x) => x[4]).filter((x) => x === 0 || x === 1);
+    const eye = eyes.length >= 5 ? Math.round((100 * eyes.filter((x) => x === 1).length) / eyes.length) : null;
+    const text = run.speech || "", sec = run.speechSec || 0;
+    const pace = sec >= 10 && speechUnits(text) >= 10 ? Math.round((speechUnits(text) / sec) * 60) : null;
+    const f = fillerStats(text);
+    return [
+      [[t.stEye, eye === null ? "—" : eye + "%", t.stEyeSub], ["eye", eye !== null && eye < 60 ? 1 : 0]],
+      [[t.stPace, pace === null ? "—" : t.paceNames[paceLevel(pace)], pace === null ? t.stNoSpeech : `${pace} ${t.paceUnit}`], ["pace", pace !== null && paceLevel(pace) !== 1 ? 1 : 0]],
+      [[t.stFill, text ? String(f.total) : "—", f.top ? t.stFillSub.replace("{w}", f.top) : text ? "" : t.stNoSpeech], ["filler", f.total >= 8 ? 1 : 0]]
     ];
   }
 
@@ -1107,11 +1189,66 @@
     return parts.join(" ");
   }
 
+  // AI feedback for the answers of this session (/api/report). Fetched once, when the report opens.
+  function aiReport(M) {
+    const ses = state.session;
+    if (location.hash.includes("sample") || !ses || !ses.answers.length) return null;
+    if (!ses.report) {
+      ses.report = { status: "loading" };
+      const run = M && M.real ? M.run : null;
+      const metrics = {};
+      if (run) {
+        const hrs = known(run.samples.map((x) => x[0]));
+        if (hrs.length) metrics.avg_hr = avg(hrs);
+        if (run.hrBase !== null && run.hrBase !== undefined) metrics.rest_hr = run.hrBase;
+        const pk = peakIndex(M.hr);
+        if (pk >= 0) metrics.peak_hr = M.hr[pk];
+        const faces = run.samples.filter((x) => x[1] !== null);
+        if (faces.length && run.exprBase !== null && run.exprBase !== undefined) {
+          metrics.tense_pct = (100 * faces.filter((x) => x[1] - run.exprBase > 0.08).length) / faces.length;
+        }
+      }
+      const f = state.form, shown = I18N[practiceLang()].tracks[f.track][1];
+      fetch("api/report", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: ses.id, lang: practiceLang(), track: I18N.en.tracks[f.track][0],
+          mode: ses.kind || (run ? run.kind : "interview"), course: f.course || "", talk: PRES.talk.slice(0, 3000),
+          job_label: f.job < shown.length ? shown[f.job] : "", answers: ses.answers, metrics }),
+      })
+        .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
+          ses.report = res.ok && Array.isArray(data.questions) ? { status: "ok", data }
+            : { status: "fail", reason: data.reason || "HTTP " + res.status };
+        })
+        .catch(() => { ses.report = { status: "fail", reason: "offline" }; })
+        .then(() => { if (route() === "report" && state.session === ses) render(); });
+    }
+    return ses.report;
+  }
+
+  // AI result -> the same rows the per-question view uses: [label, title, score, question, good, quote, improve, better, chips]
+  function aiRows(data) {
+    const ses = state.session;
+    return data.questions.map((q) => {
+      const main = ses.answers.find((a) => a.question_id === q.question_id);
+      return [t.qLabel.replace("{n}", q.stage) + (q.followed_up ? t.fuOnce : ""), q.title || "", (q.score || 0).toFixed(1),
+        main ? main.question : "", q.good || "", q.quote || "", q.improve || "", q.rewrite || "", q.tags || []];
+    });
+  }
+
   // A recorded run (this tab) is shown when there is one; "#report?sample" always shows the sample.
   function viewReport() {
-    const q = t.qs[state.sel];
     const real = location.hash.includes("sample") ? null : realModel(lastRun());
     const M = real || sampleModel();
+    const ai = aiReport(M);
+    const aiOk = ai && ai.status === "ok";
+    const qrows = aiOk ? aiRows(ai.data) : t.qs;
+    if (state.sel >= qrows.length) state.sel = 0;
+    const q = qrows[state.sel];
+    const score = aiOk ? ai.data.total : 7.4;
+    const aiNote = !ai ? (real ? `<p class="note">${esc(t.noAnswers)}</p>` : "")
+      : ai.status === "loading" ? `<p class="note" role="status">${esc(t.aiLoading)}</p>`
+      : ai.status === "fail" ? `<p class="note" role="status">${esc(t.aiFail.replace("{r}", ai.reason))}</p>` : "";
     RM = M; RCH = chartDefs(M); cur = -1;
     const rows = Array.from({ length: M.n }, (_, i) => `<tr><td>${fmt(i * M.stepSec)}</td><td>${esc(stageLabel(M, i))}</td><td>${cellText(RCH[0], i)}</td><td>${cellText(RCH[1], i)}</td></tr>`).join("");
     const used = [1, 2].filter((m) => M.modes.includes(m));
@@ -1124,16 +1261,17 @@
         <a class="btn primary small" href="#setup">${esc(t.again)}</a>
       </div>
       <section class="card verdict">
-        <div class="gauge" role="img" aria-label="${esc(t.scoreAria)}">
-          ${gaugeSvg(7.4)}
+        <div class="gauge" role="img" aria-label="${esc(aiOk ? t.total + " " + score + " / 10" : t.scoreAria)}">
+          ${gaugeSvg(ai && ai.status === "loading" ? 0 : score)}
           <div class="gauge-c" aria-hidden="true">
-            <div><span class="n">7.4</span><span class="of">/10</span></div>
+            <div><span class="n">${ai && ai.status === "loading" ? "…" : score}</span><span class="of">/10</span></div>
             <span class="muted">${esc(t.total)}</span>
-            <span class="delta">${esc(t.delta)}</span>
+            ${aiOk ? "" : `<span class="delta">${esc(t.delta)}</span>`}
           </div>
         </div>
         <div class="stack" style="flex:1 1 420px;min-width:0;gap:18px">
-          ${real ? `<p class="note">${esc(t.realNote)}</p>` : `<p class="summary">${esc(t.summary)}</p>`}
+          ${aiOk ? `<p class="summary">${esc(ai.data.summary)}</p><p class="note">${esc(real ? t.realNoteAi : t.shortNoteAi)}</p>`
+            : real ? `<p class="note">${esc(t.realNote)}</p>` : `<p class="summary">${esc(t.summary)}</p>`}
           <div class="grid4">${tiles.join("")}</div>
         </div>
       </section>
@@ -1156,22 +1294,23 @@
 
       <section class="stack" style="gap:12px">
         <h2 style="font-size:18px">${esc(t.perQ)}</h2>
+        ${aiNote}
         <div class="row" style="gap:20px">
           <div class="stack" style="flex:1 1 300px;min-width:0;gap:8px">
-            ${t.qs.map((x, i) => `<button type="button" class="qbtn ${i === state.sel ? "on" : ""}" data-action="sel" data-value="${i}" aria-pressed="${i === state.sel}"><span class="qbtn-l"><span class="muted" style="display:block">${esc(x[0])}</span><span style="font-weight:600">${esc(x[1])}</span><span class="qbar" aria-hidden="true"><i style="width:${Number(x[2]) * 10}%"></i></span></span><b>${esc(x[2])}</b></button>`).join("")}
+            ${qrows.map((x, i) => `<button type="button" class="qbtn ${i === state.sel ? "on" : ""}" data-action="sel" data-value="${i}" aria-pressed="${i === state.sel}"><span class="qbtn-l"><span class="muted" style="display:block">${esc(x[0])}</span><span style="font-weight:600">${esc(x[1])}</span><span class="qbar" aria-hidden="true"><i style="width:${Number(x[2]) * 10}%"></i></span></span><b>${esc(x[2])}</b></button>`).join("")}
           </div>
           <div class="card stack" style="flex:999 1 520px;min-width:0;padding:24px;gap:18px">
             <div><span class="muted">${esc(q[0])}</span><h3 style="font-size:18px;line-height:1.5">${esc(q[3])}</h3></div>
             <div class="stack" style="gap:6px"><h4 class="h-ok" style="margin:0">${esc(t.good)}</h4><p style="margin:0">${esc(q[4])}</p></div>
             <div class="stack" style="gap:6px"><h4 class="h-warn" style="margin:0">${esc(t.fix)}</h4>
-              <div class="box stack" style="gap:6px"><span class="muted" style="font-size:14px">${esc(t.youSaid)}</span><span style="font-weight:500">「${esc(q[5])}」</span><span>${esc(q[6])}</span></div>
+              <div class="box stack" style="gap:6px">${q[5] ? `<span class="muted" style="font-size:14px">${esc(t.youSaid)}</span><span style="font-weight:500">「${esc(q[5])}」</span>` : ""}<span>${esc(q[6])}</span></div>
             </div>
             <div class="stack" style="gap:6px"><h4 class="h-blue" style="margin:0">${esc(t.better)}</h4><p class="box blue" style="margin:0;line-height:1.8">${esc(q[7])}</p><span class="muted" style="font-size:12px">${esc(t.fillNote)}</span></div>
             <div class="chips">${q[8].map((c) => `<span class="chip">${esc(c)}</span>`).join("")}</div>
           </div>
         </div>
       </section>
-      <p class="demo-flag">${esc(t.demo)}</p>
+      ${aiOk ? "" : `<p class="demo-flag">${esc(t.demo)}</p>`}
     </div>`;
   }
 
@@ -1200,6 +1339,7 @@
     if (f) f.addEventListener("change", () => { if (f.files[0]) $("slideName").textContent = f.files[0].name; });
     if (r === "report") drawReportCharts();
     if (r === "interview" || r === "present") { paintExprTile(); paintHr(); paintRest(); paintMusic(); }
+    if (r === "interview" || r === "present") { paintTx(); paintSpeech(); ivShow(IVS.face); }
     if (r === "intro") { watchReveal(); updateHero(); }
   }
 
@@ -1212,6 +1352,7 @@
   function onRouteChange() {
     const r = route();
     stopSpeaking();
+    stopListening();
     stopMusic();
     if (r !== "interview" && r !== "present") stopCamera();
     stopRecording();   // saved before the report reads it
@@ -1229,6 +1370,8 @@
     // then the interviewer reads the first question (or the presentation timer starts). Without a camera it skips ahead.
     // Browsers only allow speech after the user has clicked something on the page;
     // on a direct page load it fails quietly and "Read again" still works.
+    if (r === "interview") { ensureSession(); ANS.mode = "idle"; ANS.note = ""; loadStt(); }
+    if (r === "present") { state.session = null; PRES.talk = ""; STT.finals = []; STT.partial = ""; ANS.mode = "idle"; ANS.note = ""; loadStt(); }
     if (r === "interview" || r === "present") enterWaitingRoom();
   }
 
@@ -1286,7 +1429,7 @@
   const expr = {
     ready: null, session: null, detector: null, meta: null, crop: null,
     running: false, timer: 0, status: "off",   // off | loading | fail | warm | live
-    probs: null, face: null, baseline: null, warm: [], warmStart: 0,
+    probs: null, face: null, baseline: null, warm: [], warmStart: 0, facing: null,
   };
   window.coachExpression = expr;   // for checking in the browser console
 
@@ -1358,9 +1501,17 @@
     const r = route();
     if ((r !== "interview" && r !== "present") || !video || video.readyState < 2 || !video.videoWidth) return;
     const dets = expr.detector.detectForVideo(video, performance.now()).detections;
-    if (!dets.length) { expr.face = null; return; }
+    if (!dets.length) { expr.face = null; expr.facing = false; return; }
     const area = (d) => d.boundingBox.width * d.boundingBox.height;
-    const box = dets.reduce((a, b) => (area(b) > area(a) ? b : a)).boundingBox;
+    const det = dets.reduce((a, b) => (area(b) > area(a) ? b : a));
+    const box = det.boundingBox;
+    // Eye contact estimate: the nose sits between the eyes when the face points at the camera (key points: right eye,
+    // left eye, nose tip, ...). This measures head direction, not where the eyes look.
+    const kp = det.keypoints || [];
+    if (kp.length >= 3) {
+      const eyeDist = Math.abs(kp[1].x - kp[0].x) || 1;
+      expr.facing = Math.abs(kp[2].x - (kp[0].x + kp[1].x) / 2) / eyeDist < 0.3;
+    } else expr.facing = null;
 
     // square crop around the face with a small margin, close to how FER2013 faces are framed
     const vw = video.videoWidth, vh = video.videoHeight;
@@ -1514,9 +1665,9 @@
     if (r !== "interview" && r !== "present") return;
     startRecording();
     if (r === "interview") speakFirst();
-    else { seconds = 0; const el = $("timer"); if (el) el.textContent = fmt(0); }
+    else { seconds = 0; const el = $("timer"); if (el) el.textContent = fmt(0); startListening(); }
   }
-  function speakFirst() { setTimeout(() => { if (route() === "interview") speak(); }, 300); }
+  function speakFirst() { setTimeout(() => { if (route() === "interview") sayThenListen(currentQuestion().text); }, 300); }
   function endHeart() {
     clearInterval(HR.restTimer);
     HR.status = "off";
@@ -1605,6 +1756,332 @@
     if (coach) coach.stopMusic();
   }
 
+  // ---------- speech numbers: pace and filler words from the transcript ----------
+  // zh: Chinese characters per minute (about 180-260 is comfortable); en: words per minute (about 120-170).
+  const FILLERS = { zh: /然後|就是|那個|其實|嗯|呃|欸/g, en: /\b(um+|uh+|like|you know|actually|basically|so yeah)\b/gi };
+  const speechUnits = (text) => (text.match(/[㐀-鿿]/g) || []).length + (text.match(/[A-Za-z]+/g) || []).length;
+  function paceLevel(perMin) {
+    const [lo, hi] = practiceLang() === "en" ? [110, 175] : [170, 270];
+    return perMin < lo ? 0 : perMin > hi ? 2 : 1;
+  }
+  function fillerStats(text) {
+    const counts = {};
+    (text.match(FILLERS[practiceLang() === "en" ? "en" : "zh"]) || []).forEach((w) => { const k = w.toLowerCase(); counts[k] = (counts[k] || 0) + 1; });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    return { total: Object.values(counts).reduce((a, b) => a + b, 0), top: top ? top[0] : "" };
+  }
+  // the live text of the current answer and how long the microphone has been on
+  function currentPace() {
+    if (!STT.on || !STT.since) return null;
+    const sec = (performance.now() - STT.since) / 1000;
+    const n = speechUnits(heardText());
+    return sec >= 8 && n >= 10 ? Math.round((n / sec) * 60) : null;
+  }
+  function eyeShare() {
+    const r = REC.run;
+    const v = r ? r.samples.map((x) => x[4]).filter((x) => x === 0 || x === 1) : [];
+    return v.length >= 5 ? Math.round((100 * v.filter((x) => x === 1).length) / v.length) : null;
+  }
+  // Live tiles: eye contact, pace, and the combined nervousness meter (heart rate + expression vs. resting / warm-up)
+  function paintSpeech() {
+    const eye = eyeShare(), pace = currentPace();
+    const setTile = (id, value, sub, warn) => {
+      const el = $(id);
+      if (!el) return;
+      const v = el.querySelector(".v");
+      if (v) { v.textContent = value; v.classList.toggle("warn", !!warn); const sb = el.querySelector(".sub"); if (sb && sub) sb.textContent = sub; }
+      else el.textContent = value;
+    };
+    if (eye !== null) { setTile("mEye", eye + "%", t.eyeSub, eye < 60); setTile("pEye", eye + "%"); }
+    if (pace !== null) {
+      const lv = paceLevel(pace), label = `${t.paceNames[lv]}・${pace} ${t.paceUnit}`;
+      setTile("mPace", t.paceNames[lv], `${pace} ${t.paceUnit}`, lv !== 1); setTile("pPace", label);
+    }
+    // nervousness: average of how far heart rate and expression are above this user's own calm level
+    const parts = [];
+    if (HR.hr !== null && HR.baseline) parts.push(Math.min(1, Math.max(0, (HR.hr / HR.baseline - 1) / 0.25)));
+    if (expr.status === "live" && expr.face && expr.probs && expr.baseline !== null) parts.push(Math.min(1, Math.max(0, (negativeShare(expr.probs) - expr.baseline) / 0.25)));
+    const bar = $("tenseBar"), lvl = $("tenseLvl");
+    if (bar && parts.length) {
+      const pct = Math.round((100 * parts.reduce((a, b) => a + b, 0)) / parts.length);
+      bar.style.width = Math.max(4, pct) + "%";
+      const k = pct < 34 ? 0 : pct < 67 ? 1 : 2;
+      lvl.textContent = t.levelNames[k];
+      lvl.style.color = k === 2 ? "var(--warn)" : "var(--ink-2)";
+    }
+  }
+  setInterval(() => { if (route() === "interview" || route() === "present") paintSpeech(); }, 1000);
+
+  // ---------- speech to text: sherpa-onnx streaming Zipformer (zh + en), run in the browser ----------
+  // Microphone -> 16 kHz -> recognizer -> live text; OpenCC turns Simplified into Taiwan Traditional.
+  // No audio is uploaded: only the finished text goes to the interviewer (/api/answer).
+  // stt/ holds the WebAssembly runtime (13 MB); the 199 MB model data comes from Hugging Face (too big for Cloudflare).
+  // The recognizer runs in a Web Worker (stt/stt-worker.js): its loader and MediaPipe both use the global "Module".
+  // It starts downloading when the interview opens, during the waiting room; the browser caches it afterwards.
+  const STT_DATA = "https://huggingface.co/Will-Liu/ai-coach-models/resolve/main/";
+  const OPENCC_URL = "https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/cn2t.js";
+  const STT_RATE = 16000;
+  const STT = { status: "off", pct: 0, ready: null, worker: null, gen: 0, ctx: null, src: null, proc: null, mic: null,
+    on: false, finals: [], partial: "", conv: (x) => x };
+  window.coachStt = STT;   // for checking in the browser console
+
+  function loadStt() {
+    if (STT.ready) return STT.ready;
+    STT.status = "loading";
+    STT.ready = new Promise((resolve, reject) => {
+      loadScript(OPENCC_URL)
+        .then(() => { try { STT.conv = OpenCC.Converter({ from: "cn", to: "twp" }); } catch (e) { /* keep Simplified */ } })
+        .catch(() => {});
+      let w;
+      try { w = new Worker("stt/stt-worker.js"); } catch (e) { reject(e); return; }
+      STT.worker = w;
+      w.onmessage = (e) => {
+        const m = e.data || {};
+        if (m.type === "progress") {
+          if (m.total) { STT.pct = Math.floor((m.loaded / m.total) * 100); paintTx(); }
+        } else if (m.type === "ready") {
+          STT.status = "ready";
+          resolve();
+          paintTx();
+          if (ANS.mode === "listening" && !STT.on) startListening();
+        } else if (m.type === "result") onSttResult(m);
+        else if (m.type === "error") reject(new Error(m.message));
+      };
+      w.onerror = (e) => reject(new Error("speech worker: " + (e.message || "failed")));
+      w.postMessage({ type: "init", dataUrl: STT_DATA });
+    });
+    STT.ready.catch((e) => {
+      console.warn("Speech recognition:", e);
+      if (STT.worker) STT.worker.terminate();
+      STT.worker = null; STT.status = "fail"; stopListening(); paintTx(); render();
+    });
+    return STT.ready;
+  }
+
+  // the bilingual model writes English in capitals; Chinese comes out Simplified
+  const tidyText = (x) => STT.conv(x.replace(/[A-Z']+/g, (w) => w.toLowerCase()).trim());
+  function heardText() {
+    const parts = STT.finals.concat(STT.partial ? [STT.partial] : []).map(tidyText).filter(Boolean);
+    return parts.join(practiceLang() === "en" ? ". " : "，");
+  }
+
+  function downsample(buf, fromRate) {
+    if (fromRate === STT_RATE) return buf;
+    const ratio = fromRate / STT_RATE, out = new Float32Array(Math.round(buf.length / ratio));
+    let j = 0;
+    for (let i = 0; i < out.length; i++) {
+      const next = Math.round((i + 1) * ratio);
+      let sum = 0, n = 0;
+      for (; j < next && j < buf.length; j++) { sum += buf[j]; n++; }
+      out[i] = n ? sum / n : 0;
+    }
+    return out;
+  }
+
+  // Microphone audio -> the worker; its results come back in onSttResult
+  function onMicAudio(e) {
+    if (!STT.on || !STT.worker) return;
+    const samples = downsample(new Float32Array(e.inputBuffer.getChannelData(0)), STT.ctx.sampleRate);
+    STT.worker.postMessage({ type: "audio", samples, rate: STT_RATE, gen: STT.gen }, [samples.buffer]);
+  }
+  function onSttResult(m) {
+    if (!STT.on || m.gen !== STT.gen) return;   // a late result for an answer that is already finished
+    if (m.text) STT.partial = m.text;
+    if (m.endpoint) {
+      if (STT.partial) STT.finals.push(STT.partial);
+      STT.partial = "";
+    }
+    paintTx();
+  }
+
+  // ---------- answering: listen -> "Done answering" -> /api/answer -> the interviewer speaks -> listen again ----------
+  const ANS = { mode: "idle", note: "", typed: "" };   // mode: idle | listening | thinking | speaking | done
+
+  async function startListening() {
+    if ((route() !== "interview" && route() !== "present") || STT.on || ANS.mode === "thinking" || ANS.mode === "done") return;
+    STT.finals = []; STT.partial = ""; ANS.note = ""; ANS.typed = "";
+    if (STT.status !== "ready") { ANS.mode = "listening"; render(); return; }   // typing (failed) or still downloading
+    try {
+      STT.mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (e) {
+      ANS.note = t.micFail; STT.status = "fail"; ANS.mode = "listening"; render(); return;
+    }
+    if (route() !== "interview" && route() !== "present") { STT.mic.getTracks().forEach((tr) => tr.stop()); STT.mic = null; return; }
+    try { STT.ctx = new AudioContext({ sampleRate: STT_RATE }); } catch (e) { STT.ctx = new AudioContext(); }
+    try { STT.src = STT.ctx.createMediaStreamSource(STT.mic); }
+    catch (e) { await STT.ctx.close(); STT.ctx = new AudioContext(); STT.src = STT.ctx.createMediaStreamSource(STT.mic); }
+    STT.proc = STT.ctx.createScriptProcessor(4096, 1, 1);
+    STT.proc.onaudioprocess = onMicAudio;
+    STT.src.connect(STT.proc);
+    STT.proc.connect(STT.ctx.destination);   // needed for onaudioprocess to run; the output is silent
+    STT.gen++;
+    STT.on = true;
+    STT.since = performance.now();
+    ANS.mode = "listening";
+    render();
+  }
+
+  function stopListening() {
+    if (STT.on && STT.since && REC.run) REC.run.speechSec += (performance.now() - STT.since) / 1000;
+    STT.on = false;
+    STT.since = 0;
+    if (STT.proc) { STT.proc.disconnect(); STT.proc.onaudioprocess = null; }
+    if (STT.src) STT.src.disconnect();
+    if (STT.mic) STT.mic.getTracks().forEach((tr) => tr.stop());
+    if (STT.ctx) STT.ctx.close().catch(() => {});
+    STT.proc = STT.src = STT.mic = STT.ctx = null;
+    if (STT.partial) { STT.finals.push(STT.partial); STT.partial = ""; }
+    if (STT.worker && STT.status === "ready") STT.worker.postMessage({ type: "reset" });
+  }
+
+  // ---------- presentation mode: talk (live transcript) -> the professor asks questions about it -> answers ----------
+  // No follow-ups here: the professor asks each question once, like the Q&A after a class presentation.
+  async function presentDone() {
+    if (ANS.mode === "thinking") return;
+    const box = $("typedAnswer");
+    if (box) ANS.typed = box.value;
+    stopListening();
+    const talk = (ANS.typed || heardText()).trim();
+    if (speechUnits(talk) < 20) {   // too short: keep listening (or keep the typed text) and ask for more
+      ANS.note = t.presNoTalk;
+      if (STT.status === "ready") { ANS.mode = "idle"; startListening().then(() => { ANS.note = t.presNoTalk; paintTx(); }); }
+      else { ANS.mode = "listening"; render(); }
+      return;
+    }
+    if (REC.run) REC.run.speech += talk + "\n";
+    PRES.talk = talk;
+    ANS.mode = "thinking"; ANS.note = t.presMaking;
+    render();
+    const fd = new FormData();
+    fd.append("mode", "present");
+    fd.append("lang", practiceLang());
+    fd.append("course", state.form.course || "");
+    fd.append("qcount", String(state.form.qcount || 3));
+    fd.append("transcript", talk);
+    let data = null;
+    try { const res = await fetch("api/start", { method: "POST", body: fd }); if (res.ok) data = await res.json(); } catch (e) { /* sample below */ }
+    if (route() !== "present") return;
+    const qs = data && Array.isArray(data.questions) && data.questions.length ? data.questions
+      : t.qa.slice(0, state.form.qcount || 3).map((q, i) => ({ id: `q${i + 1}`, stage: i + 1, text: q[1] }));
+    state.session = newSession({ session_id: data && data.session_id, mock: !data || !!data.mock, questions: qs });
+    state.session.kind = "present";
+    state.phase = "qa";
+    STT.finals = []; STT.partial = ""; ANS.note = "";
+    sayThenListen(qs[0].text);
+  }
+  function presentNext(ses, q, text) {
+    ses.answers.push({ question_id: q.id, question: q.text, transcript: text });
+    if (REC.run) REC.run.speech += text + "\n";
+    STT.finals = []; STT.partial = "";
+    if (ses.idx + 1 >= ses.questions.length) { ses.done = true; sayThenListen(t.presEnd); return; }
+    ses.idx++;
+    sayThenListen(ses.questions[ses.idx].text);
+  }
+  const PRES = { talk: "" };
+
+  // The interviewer says something, then the microphone opens for the answer.
+  async function sayThenListen(text) {
+    stopListening();
+    ANS.mode = "speaking";
+    render();
+    await speak(text, practiceLang());
+    if ((route() !== "interview" && route() !== "present") || ANS.mode !== "speaking") return;
+    ANS.mode = "idle";
+    if (state.session && state.session.done) { ANS.mode = "done"; render(); return; }
+    startListening();
+  }
+
+  async function submitAnswer() {
+    const ses = state.session;
+    if (!ses || ANS.mode === "thinking" || ses.done) return;
+    const box = $("typedAnswer");
+    if (box) ANS.typed = box.value;
+    stopListening();
+    const text = (STT.status === "ready" && !ANS.typed.trim() ? heardText() : ANS.typed || heardText()).trim();
+    if (!text) { ANS.note = t.ansEmpty; ANS.mode = "idle"; render(); return; }
+    const q = ses.questions[ses.idx];
+    const qid = ses.follow ? `${q.id}-f${ses.used}` : q.id;
+    if (route() === "present") return presentNext(ses, q, text);
+    ses.answers.push({ question_id: qid, question: ses.follow || q.text, transcript: text });
+    if (REC.run) REC.run.speech += text + "\n";
+    ANS.mode = "thinking"; ANS.note = "";
+    render();
+    let r = null;
+    try {
+      const res = await fetch("api/answer", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lang: practiceLang(), track: I18N.en.tracks[state.form.track][0], session_id: ses.id,
+          question_id: qid, question: q.text, follow_up: ses.follow || "", follow_ups_used: ses.used,
+          total: ses.questions.length, transcript: text,
+        }),
+      });
+      if (res.ok) r = await res.json();
+    } catch (e) { /* offline: move on below */ }
+    if (state.session !== ses || route() !== "interview") return;
+    const last = ses.idx + 1 >= ses.questions.length;
+    if (!r || !r.decision) r = { decision: last ? "end" : "next", reply: "" };
+    if (r.expression === "smile") IVS.smileUntil = performance.now() + 2500;
+    const reply = String(r.reply || "").trim();
+    let say;
+    if (r.decision === "follow_up" && r.question && r.question.text && ses.used < 1) {
+      ses.used = 1;
+      ses.follow = r.question.text;
+      say = ses.follow;
+    } else if (r.decision === "end" || last) {
+      ses.done = true; ses.follow = null;
+      say = (reply ? reply + " " : "") + t.ivEnd;
+    } else {
+      ses.idx++; ses.used = 0; ses.follow = null;
+      say = (reply ? reply + " " : "") + currentQuestion().text;
+    }
+    STT.finals = []; STT.partial = "";
+    sayThenListen(say);
+  }
+
+  // keep typed text when the page re-renders (heart-rate alert, music panel)
+  document.addEventListener("input", (e) => { if (e.target.id === "typedAnswer") ANS.typed = e.target.value; });
+  function transcriptBox(title) {
+    return STT.status === "fail" && (ANS.mode === "listening" || ANS.mode === "idle")
+      ? `<textarea id="typedAnswer" class="tx-type" rows="4" placeholder="${esc(t.typePh)}">${esc(ANS.typed)}</textarea>`
+      : `<div class="tx" id="liveTx" aria-live="polite"><span class="muted" style="display:block">${esc(title)}</span><span id="txText"></span></div>`;
+  }
+  // The answer card under the question: live transcript (or a text box) and the buttons for the current step
+  function answerBlock() {
+    const ses = state.session;
+    if (ses && ses.done && ANS.mode !== "speaking") {
+      return `<div class="tx"><b>${esc(route() === "present" ? t.presEnd : t.ended)}</b></div>
+        <div class="acts"><a class="btn primary" href="#report">${esc(t.toReport)}</a></div>`;
+    }
+    const listening = ANS.mode === "listening";
+    const tx = transcriptBox(t.liveTx);
+    const btn = ANS.mode === "thinking" ? `<button type="button" class="btn dark" disabled>${esc(t.ansThinking)}</button>`
+      : ANS.mode === "speaking" ? `<button type="button" class="btn dark" disabled>${esc(t.ansSpeaking)}</button>`
+      : listening ? `<button type="button" class="btn dark" data-action="ansDone"><span class="rec-dot"></span>${esc(t.ansDone)}</button>`
+      : `<button type="button" class="btn dark" data-action="ansStart"><span class="rec-dot"></span>${esc(t.ansStart)}</button>`;
+    return `${tx}
+      <p class="note tx-note" id="txNote" role="status"></p>
+      <div class="acts">${btn}<button type="button" class="btn" data-action="speak"${ANS.mode === "thinking" ? " disabled" : ""}>${esc(t.repeat)}</button></div>`;
+  }
+
+  // Live text and status line, updated in place many times a second (no full re-render)
+  function paintTx() {
+    const el = $("txText"), note = $("txNote");
+    if (note) {
+      note.textContent = ANS.note
+        || (STT.status === "loading" ? t.sttLoading.replace("{p}", STT.pct)
+        : STT.status === "fail" ? t.sttFail
+        : ANS.mode === "listening" ? t.ansListening : "");
+    }
+    if (!el) return;
+    const finals = STT.finals.map(tidyText).filter(Boolean);
+    const partial = STT.partial ? tidyText(STT.partial) : "";
+    if (!finals.length && !partial) { el.className = "muted"; el.textContent = ANS.mode === "listening" ? "…" : t.txIdle; return; }
+    el.className = "";
+    el.textContent = finals.join(practiceLang() === "en" ? ". " : "，") + (finals.length && partial ? (practiceLang() === "en" ? ". " : "，") : "");
+    if (partial) { const sp = document.createElement("span"); sp.className = "tx-partial"; sp.textContent = partial; el.appendChild(sp); }
+  }
+
   // ---------- text to speech (browser built-in, free, no API key) ----------
   // The interviewer plays the "talk" loop while speaking.
   // Picks the most natural voice the browser has. Edge ships free neural voices
@@ -1668,11 +2145,16 @@
     const voice = pickVoice(lang);
     const parts = chunks(text);
     return new Promise((resolve) => {
-      const done = () => { if (run === speakRun) setTalking(false); resolve(); };
+      // Some browsers never fire "end" (no voice installed, tab in the background): give up after a generous time
+      // so the microphone still opens. About 0.35 s per character covers slow Chinese speech.
+      const guard = setTimeout(() => done(), 5000 + text.length * 350);
+      const done = () => { clearTimeout(guard); if (run === speakRun) setTalking(false); resolve(); };
       parts.forEach((p, i) => {
         const u = new SpeechSynthesisUtterance(p);
         u.lang = voice ? voice.lang : (lang === "en" ? "en-US" : "zh-TW");
         if (voice) u.voice = voice;
+        const vc = IV_VOICE[ivId()] || [1, 1];   // each interviewer keeps the same pitch and speed
+        u.pitch = vc[0]; u.rate = vc[1];
         if (i === 0) u.onstart = () => { if (run === speakRun) setTalking(true); };
         // cancel() fires "end"/"error" on old utterances late, so events from old runs are ignored
         if (i === parts.length - 1) u.onend = done;
@@ -1711,10 +2193,16 @@
     }
     else if (a === "showAlert") { HR.alertPct = 0; state.panel = "alert"; render(); }
     else if (a === "skipRest") finishRest(true);
-    else if (a === "toQa") { state.phase = "qa"; render(); }
-    else if (a === "toTalk") { state.phase = "talk"; render(); }
+    else if (a === "toQa") presentDone();
+    else if (a === "toTalk") {   // present again: clear the talk and the questions
+      stopSpeaking(); stopListening();
+      state.phase = "talk"; state.session = null; STT.finals = []; STT.partial = ""; ANS.mode = "idle"; ANS.note = "";
+      seconds = 0; render(); startListening();
+    }
     else if (a === "sel") { state.sel = Number(el.dataset.value); render(); }
-    else if (a === "speak") speak();
+    else if (a === "speak") sayThenListen(currentQuestion().text);
+    else if (a === "ansStart") startListening();
+    else if (a === "ansDone") submitAnswer();
     else if (a === "start") startInterview(el);
     else if (a === "speakLang" || a === "qcount") {
       state.form[a] = a === "qcount" ? Number(el.dataset.value) : el.dataset.value;

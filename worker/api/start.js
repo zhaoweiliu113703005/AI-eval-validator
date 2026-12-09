@@ -73,6 +73,7 @@ export async function onRequestPost({ request, env }) {
     questions: MOCK[lang](jobName).map((q, i) => ({ id: `q${i + 1}`, ...q })),
   });
 
+  if (form.get("mode") === "present") return presentQuestions(form, env, lang);
   if (!env.AI_API_KEY) return sample({});
 
   // job description and resume: the text boxes plus any attached file
@@ -109,5 +110,53 @@ export async function onRequestPost({ request, env }) {
   } catch (e) {
     console.error("start:", e.message);
     return sample({ ai_error: true, ai_reason: errorReason(e), notes });
+  }
+}
+
+// ---------- presentation mode: the professor asks 2-3 questions about the talk (transcript from the browser) ----------
+const PRESENT_RULES = {
+  zh: `你剛聽完一位大學生的課堂報告（下面是語音轉出來的逐字稿，沒有標點，可能有少量辨識錯字）。
+請根據報告內容提出 {n} 個問題，像報告結束後的提問時間。
+規則：
+- 每題都要針對報告裡實際講到的內容：概念定義、研究方法、資料來源、推論是否成立、限制或下一步。
+- 繁體中文口語，每題 1 到 2 句、不超過 60 個字，一次只問一件事。
+- 不要問報告裡完全沒提到的主題，也不要編造報告裡沒有的數字。
+- JSON 字串裡不要用半形雙引號 "，需要引號時用「」。
+只輸出一個 JSON 物件，不要任何其他文字：
+{"questions": [{"text": "..."}]}`,
+  en: `You just listened to a university student's class presentation (below is a speech-to-text transcript without punctuation; it may contain a few recognition errors).
+Ask {n} questions about it, like the Q&A after a presentation.
+Rules:
+- Each question targets something the student actually said: definitions, method, data sources, whether the reasoning holds, limitations, or next steps.
+- Spoken English, 1 to 2 sentences, at most 35 words, one thing at a time.
+- Do not ask about topics the talk never mentioned, and never invent numbers.
+- Inside JSON strings use single quotes, never double quotes.
+Output only one JSON object and nothing else:
+{"questions": [{"text": "..."}]}`,
+};
+const PRESENT_MOCK = {
+  zh: ["你報告裡最核心的概念是什麼？可以用一句話重新定義嗎？", "你的資料或例子是從哪裡來的？可信度怎麼確認？", "如果要再做一次，你會怎麼改進研究方法？"],
+  en: ["What is the core concept of your presentation? Can you define it in one sentence?", "Where did your data or examples come from, and how did you check they are reliable?", "If you did this again, how would you improve your method?"],
+};
+
+async function presentQuestions(form, env, lang) {
+  const n = Math.max(1, Math.min(5, Number(form.get("qcount") || 3) || 3));
+  const talk = String(form.get("transcript") || "").trim().slice(0, 8000);
+  const course = String(form.get("course") || "").trim().slice(0, 120);
+  const sample = (extra) => json({ mock: true, session_id: crypto.randomUUID(), lang, ...extra,
+    questions: PRESENT_MOCK[lang].concat(PRESENT_MOCK[lang]).slice(0, n).map((text, i) => ({ id: `q${i + 1}`, stage: i + 1, text })) });
+  if (!env.AI_API_KEY || !talk) return sample({});
+  const p = persona("professor", lang);
+  const system = (lang === "en" ? `You are a ${p.role}. Your style: ${p.style}\n` : `你是一位${p.role}。說話風格：${p.style}\n`)
+    + PRESENT_RULES[lang].replace("{n}", n);
+  const user = (lang === "en" ? `Course / topic: ${course || "(not given)"}\n\nTranscript:\n` : `課程與報告主題：${course || "（沒有提供）"}\n\n逐字稿：\n`) + talk;
+  try {
+    const out = parseJson(await chat(env, system, user, { maxTokens: 600 }));
+    const list = (Array.isArray(out.questions) ? out.questions : []).map((q) => String((q && q.text) || q || "").trim()).filter((x) => x.length > 3).slice(0, n);
+    if (!list.length) throw new Error("Agnes returned no questions");
+    return json({ session_id: crypto.randomUUID(), lang, questions: list.map((text, i) => ({ id: `q${i + 1}`, stage: i + 1, text })) });
+  } catch (e) {
+    console.error("present:", e.message);
+    return sample({ ai_error: true, ai_reason: errorReason(e) });
   }
 }

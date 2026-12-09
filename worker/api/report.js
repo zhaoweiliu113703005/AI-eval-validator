@@ -4,7 +4,8 @@
 // Request (JSON):
 //   { session_id, lang, track, job_label,
 //     answers: [{ question_id, question, transcript }],    // "q3" and its follow-up "q3-f1" are graded together
-//     metrics: { avg_hr, rest_hr, peak_hr, tense_pct, music_sec } }   // optional, measured in the browser
+//     metrics: { avg_hr, rest_hr, peak_hr, tense_pct, music_sec },   // optional, measured in the browser
+//     mode: "interview" | "present", course, talk }   // presentation: the professor grades the Q&A; talk = start of the speech
 //
 // Response (JSON):
 //   { total, summary, questions: [{ question_id, stage, title, score, good, improve, quote, rewrite, tags }] }
@@ -98,11 +99,21 @@ export async function onRequestPost({ request, env }) {
     num(m.tense_pct) !== null && (en ? `looked tense ${num(m.tense_pct)}% of the time` : `表情緊繃時間 ${num(m.tense_pct)}%`),
   ].filter(Boolean);
 
-  const p = persona(String(body.track || ""), lang);
+  // presentation mode: the professor grades the Q&A answers; the start of the talk is given as context
+  const present = body.mode === "present";
+  const p = persona(present ? "professor" : String(body.track || ""), lang);
   const job = String(body.job_label || "").slice(0, 80);
-  const system = (en ? `You are a ${p.role} who just interviewed a university student${job ? ` for "${job}"` : ""}.\n`
-                     : `你是一位${p.role}，剛面試完一位${job ? `應徵「${job}」的` : ""}大學生。\n`) + RULES[lang];
-  const user = items.map((g) => g.parts.map((x) => (en
+  const course = String(body.course || "").slice(0, 80);
+  const talk = String(body.talk || "").slice(0, 3000);
+  const system = present
+    ? (en ? `You are a ${p.role} who just heard a student's presentation${course ? ` on "${course}"` : ""} and asked questions afterwards. Grade each answer to your questions (clear, on point, supported by evidence) instead of interview STAR.\n`
+          : `你是一位${p.role}，剛聽完一位學生${course ? `關於「${course}」的` : ""}課堂報告，並在報告後提問。請評每一題的回答（是否清楚、切題、有根據），不用面試的 STAR 標準。\n`) + RULES[lang]
+    : (en ? `You are a ${p.role} who just interviewed a university student${job ? ` for "${job}"` : ""}.\n`
+          : `你是一位${p.role}，剛面試完一位${job ? `應徵「${job}」的` : ""}大學生。\n`) + RULES[lang];
+  const context = present && talk
+    ? (en ? `Beginning of the presentation (speech-to-text, may contain errors):\n${talk}\n\n` : `報告內容開頭（語音辨識，可能有錯字）：\n${talk}\n\n`)
+    : "";
+  const user = context + items.map((g) => g.parts.map((x) => (en
     ? `[${x.id}] ${/-f\d+$/.test(x.id) ? "Follow-up" : "Question"}: ${x.question}\nAnswer: ${x.transcript || "(no answer)"}`
     : `[${x.id}] ${/-f\d+$/.test(x.id) ? "追問" : "題目"}：${x.question}\n回答：${x.transcript || "（沒有回答）"}`)).join("\n")).join("\n\n")
     + (facts.length ? (en ? `\n\nBody measurements (from the browser): ${facts.join(", ")}` : `\n\n生理資料（瀏覽器量測）：${facts.join("、")}`) : "")
