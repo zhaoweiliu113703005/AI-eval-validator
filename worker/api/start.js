@@ -34,6 +34,7 @@ const RULES = {
 - 有職缺說明時，第 2 到第 4 題要對準這個職缺最重視的能力。
 - 有履歷時，第 5 題要點名履歷上的一段具體經歷來問；沒有履歷就問對方最有成就感的經歷。
 - 只能根據提供的資料提問，不要編造履歷上沒有的經歷、公司或數字。
+- JSON 字串裡不要用半形雙引號 "，需要引號時用「」。
 只輸出一個 JSON 物件，不要任何其他文字：
 {"questions": [{"stage": 1, "text": "..."}, {"stage": 2, "text": "..."}, {"stage": 3, "text": "..."}, {"stage": 4, "text": "..."}, {"stage": 5, "text": "..."}]}`,
   en: `Write 5 interview questions from the information below, in this order: 1 self-introduction, 2 motivation, 3 behavioral, 4 technical knowledge, 5 resume deep dive.
@@ -42,6 +43,7 @@ Rules:
 - If a job description is given, questions 2 to 4 target the skills this job values most.
 - If a resume is given, question 5 names one specific experience from it; otherwise ask about the achievement they are most proud of.
 - Only use the information provided. Never invent experiences, companies, or numbers that are not in the resume.
+- Inside JSON strings use single quotes, never double quotes.
 Output only one JSON object and nothing else:
 {"questions": [{"stage": 1, "text": "..."}, {"stage": 2, "text": "..."}, {"stage": 3, "text": "..."}, {"stage": 4, "text": "..."}, {"stage": 5, "text": "..."}]}`,
 };

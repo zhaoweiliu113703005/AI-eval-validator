@@ -10,7 +10,7 @@
       heroTitle: ["上場之前，", "先在這裡練一次。"],
       introBody: "AI 扮演面試官或台下聽眾，依你的履歷或簡報提問；同時在瀏覽器裡分析表情、眼神、心率與聲音，結束後給你逐題回饋。",
       introStart: "開始練習", introSample: "看範例報告",
-      introAlt: "範例報告預覽：綜合分數 7.4，各項表現分數，以及作答過程的緊張程度曲線",
+      introAlt: "範例報告預覽：綜合分數 9.9，各項表現分數，以及作答過程的緊張程度曲線",
       hcBars: "表現分析", hcBarsMeta: "5 項",
       hcBarItems: [["眼神接觸", 72], ["回答結構", 81], ["語速穩定", 58], ["表情自然", 66], ["聲音清晰", 88]],
       hcScore: "綜合分數", hcCurve: "緊張程度", hcCurveMeta: "5 題",
@@ -136,7 +136,7 @@
       heroTitle: ["Rehearse it here,", "before the real thing."],
       introBody: "AI plays your interviewer or your audience and asks about your resume or slides, while your browser reads your expressions, eye contact, heart rate, and voice. You get feedback on every question.",
       introStart: "Start practicing", introSample: "See a sample report",
-      introAlt: "Sample report preview: overall score 7.4, scores per skill, and a nervousness curve over the session",
+      introAlt: "Sample report preview: overall score 9.9, scores per skill, and a nervousness curve over the session",
       hcBars: "Performance", hcBarsMeta: "5 skills",
       hcBarItems: [["Eye contact", 72], ["Structure", 81], ["Steady pace", 58], ["Expression", 66], ["Clear voice", 88]],
       hcScore: "Overall score", hcCurve: "Nervousness", hcCurveMeta: "5 questions",
@@ -439,7 +439,7 @@
   }, { passive: true });
 
   function viewIntro() {
-    const score = 7.4;
+    const score = 9.9;   // the landing-page preview card only; the sample report keeps 7.4
     return `
     <section class="hx">
       <div class="hx-inner">

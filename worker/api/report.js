@@ -27,6 +27,7 @@ const RULES = {
 - tags：2 到 3 個短標籤，每個 8 個字以內，例如「STAR：缺少結果」「結構清楚」。
 - summary：整場的總評，1 到 2 句，先講優點再講最重要的改進方向。
 - 如果有提供生理資料，summary 可以提到，但只能引用提供的數字。
+- JSON 字串裡不要用半形雙引號 "，需要引號時用「」。
 只輸出一個 JSON 物件，不要任何其他文字：
 {"summary": "...", "questions": [{"question_id": "q1", "title": "...", "score": 7.5, "good": "...", "improve": "...", "quote": "...", "rewrite": "...", "tags": ["..."]}]}`,
   en: `Write the feedback report for this mock interview. Score every question and give concrete advice.
@@ -40,6 +41,7 @@ Rules:
 - tags: 2 to 3 short tags, e.g. "STAR: missing result", "Clear structure".
 - summary: 1 to 2 sentences for the whole interview, strengths first, then the most important thing to improve.
 - If body measurements are given, the summary may mention them, using only the numbers provided.
+- Inside JSON strings use single quotes, never double quotes.
 Output only one JSON object and nothing else:
 {"summary": "...", "questions": [{"question_id": "q1", "title": "...", "score": 7.5, "good": "...", "improve": "...", "quote": "...", "rewrite": "...", "tags": ["..."]}]}`,
 };
@@ -106,13 +108,22 @@ export async function onRequestPost({ request, env }) {
     + (facts.length ? (en ? `\n\nBody measurements (from the browser): ${facts.join(", ")}` : `\n\n生理資料（瀏覽器量測）：${facts.join("、")}`) : "")
     + (en ? `\n\nGrade these question ids: ${items.map((g) => g.id).join(", ")}` : `\n\n請評這些題號：${items.map((g) => g.id).join("、")}`);
 
-  let out;
-  try {
-    out = parseJson(await chat(env, system, user, { maxTokens: 3000, timeoutMs: 90000 }));
-  } catch (e) {
-    console.error("report:", e.message);
-    return json({ error: "AI feedback is not available right now" }, 502);
+  // A long reply sometimes is not valid JSON: ask once more, more strictly.
+  const again = en ? "\n\nYour last reply was not valid JSON. Output only the JSON object, with no double quotes inside strings."
+                   : "\n\n上一次的輸出不是有效的 JSON。請只輸出 JSON 物件，字串裡不要有半形雙引號。";
+  let out = null, why = "";
+  for (let attempt = 0; attempt < 2 && !out; attempt++) {
+    try {
+      out = parseJson(await chat(env, system, attempt ? user + again : user, { maxTokens: 3000, timeoutMs: 90000 }));
+    } catch (e) {
+      console.error("report:", e.message);
+      // short reason for the browser (never the key or the model's text)
+      why = /^Agnes HTTP \d+/.test(e.message) ? e.message.match(/^Agnes HTTP \d+/)[0].replace("Agnes HTTP ", "agnes_http_")
+        : e instanceof SyntaxError ? "bad_json" : "agnes_unreachable";
+      if (why.startsWith("agnes_http_4") && why !== "agnes_http_429") break;   // retrying will not help
+    }
   }
+  if (!out) return json({ error: "AI feedback is not available right now", reason: why }, 502);
 
   const byId = new Map((Array.isArray(out.questions) ? out.questions : []).map((q) => [String(q && q.question_id), q]));
   const str = (v, max) => String(v || "").trim().slice(0, max);

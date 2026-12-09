@@ -42,7 +42,8 @@ next 時寫 1 到 2 句回應：先具體提到回答裡的一個重點，讓求
 next 的 text 不要寫「下一題」「接下來」之類的轉場，也不要自己出下一題，程式會接上。
 tone 規則：回答好或需要鼓勵 → warm；一般 → neutral；回答籠統、需要逼出細節 → probing；準備換題 → brisk 或 warm。
 expression 規則：warm 通常配 smile；其他用 neutral。
-如果訊息裡寫「追問已達上限」，decision 必須是 next。`,
+如果訊息裡寫「追問已達上限」，decision 必須是 next。
+JSON 字串裡不要用半形雙引號 "，需要引號時用「」。`,
   en: `Decide whether the candidate's answer needs a follow-up question.
 Only follow up when the answer has a clear problem: too vague, no concrete example or action, no result, off topic, too short, or evasive.
 If the answer is specific, with an example and a result, do not follow up; move on. Never follow up just for the sake of it.
@@ -54,7 +55,8 @@ A good answer can get brief praise; an average or weak one gets a neutral, polit
 For next, do not say "next question" or ask the next question yourself; the program adds it.
 tone: good answer or needs encouragement -> warm; ordinary -> neutral; vague, needs details -> probing; wrapping up -> brisk or warm.
 expression: warm usually goes with smile; otherwise neutral.
-If the message says "follow-up limit reached", decision must be next.`,
+If the message says "follow-up limit reached", decision must be next.
+Inside JSON strings use single quotes, never double quotes.`,
 };
 const TONES = ["warm", "neutral", "probing", "brisk"];
 
