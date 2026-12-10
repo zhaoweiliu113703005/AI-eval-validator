@@ -460,7 +460,7 @@
     state.session = null;
     let data = null;
     try {
-      const res = await fetch("api/start", { method: "POST", body: buildStartForm() });
+      const res = await fetch("api/start", { method: "POST", body: buildStartForm(), signal: AbortSignal.timeout(60000) });
       if (res.ok) data = await res.json();
     } catch (e) { /* no backend on this host: sample questions below */ }
     if (data && Array.isArray(data.questions) && data.questions.length) state.session = newSession(data);
@@ -2211,7 +2211,7 @@
     if (PRES.group) fd.append("group", String(PRES.group));
     if (state.slides) fd.append("slides", state.slides.text);
     let data = null;
-    try { const res = await fetch("api/start", { method: "POST", body: fd }); if (res.ok) data = await res.json(); } catch (e) { /* sample below */ }
+    try { const res = await fetch("api/start", { method: "POST", body: fd, signal: AbortSignal.timeout(60000) }); if (res.ok) data = await res.json(); } catch (e) { /* sample below */ }
     if (route() !== "present") return;
     const qs = data && Array.isArray(data.questions) && data.questions.length ? data.questions
       : I18N[practiceLang()].qa.slice(0, state.form.qcount || 3).map((q, i) => ({ id: `q${i + 1}`, stage: i + 1, text: q[1] }));
@@ -2269,7 +2269,7 @@
     let r = null;
     try {
       const res = await fetch("api/answer", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(25000),   // AI too slow: move on
         body: JSON.stringify({
           lang: practiceLang(), track: I18N.en.tracks[state.form.track][0], session_id: ses.id,
           question_id: qid, question: q.text, follow_up: ses.follow || "", follow_ups_used: ses.used,

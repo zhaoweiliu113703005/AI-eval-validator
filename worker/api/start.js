@@ -97,7 +97,7 @@ export async function onRequestPost({ request, env }) {
     : `應徵領域：${track || none}\n職缺：${jobName}\n職缺說明：\n${jd || none}\n\n履歷：\n${resume || none}`;
 
   try {
-    const out = parseJson(await chat(env, system, user, { maxTokens: 900 }));
+    const out = parseJson(await chat(env, system, user, { maxTokens: 900, timeoutMs: 25000, tries: 2 }));
     const list = (Array.isArray(out.questions) ? out.questions : [])
       .map((q) => String((q && q.text) || "").trim())
       .filter((text) => text.length > 3)
@@ -157,7 +157,7 @@ async function presentQuestions(form, env, lang) {
   const slideBlock = !slides ? "" : lang === "en" ? `Slide text ([n] = slide number):\n${slides}\n\n` : `投影片文字（[n] 是第幾頁）：\n${slides}\n\n`;
   const user = (lang === "en" ? `Course / topic: ${course || "(not given)"}\n\n${slideBlock}Transcript:\n` : `課程與報告主題：${course || "（沒有提供）"}\n\n${slideBlock}逐字稿：\n`) + talk;
   try {
-    const out = parseJson(await chat(env, system, user, { maxTokens: 600 }));
+    const out = parseJson(await chat(env, system, user, { maxTokens: 600, timeoutMs: 25000, tries: 2 }));
     const list = (Array.isArray(out.questions) ? out.questions : []).map((q) => String((q && q.text) || q || "").trim()).filter((x) => x.length > 3).slice(0, n);
     if (!list.length) throw new Error("Agnes returned no questions");
     return json({ session_id: crypto.randomUUID(), lang, questions: list.map((text, i) => ({ id: `q${i + 1}`, stage: i + 1, text })) });

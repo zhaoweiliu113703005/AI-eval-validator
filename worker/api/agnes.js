@@ -5,10 +5,10 @@
 const CHAT_URL = "https://apihub.agnes-ai.com/v1/chat/completions";
 export const MODEL = "agnes-3.0-flash";
 
-/** One chat call. Retries twice when Agnes is busy (429 / 5xx). Returns the reply text. */
-export async function chat(env, system, user, { maxTokens = 600, timeoutMs = 45000 } = {}) {
+/** One chat call. Retries (up to `tries` attempts in all) when Agnes is busy (429 / 5xx) or slow. Returns the reply text. */
+export async function chat(env, system, user, { maxTokens = 600, timeoutMs = 45000, tries = 3 } = {}) {
   let last = null, wait = 0;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < tries; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, wait));
     let res;
     try {

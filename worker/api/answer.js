@@ -122,7 +122,7 @@ export async function onRequestPost({ request, env }) {
 
   let d;
   try {
-    const j = parseJson(await chat(env, system, user, { maxTokens: 300 }));
+    const j = parseJson(await chat(env, system, user, { maxTokens: 300, timeoutMs: 12000, tries: 2 })   // the candidate is waiting: give up fast);
     d = {
       decision: j.decision === "follow_up" ? "follow_up" : "next",
       text: String(j.text || "").trim(),
