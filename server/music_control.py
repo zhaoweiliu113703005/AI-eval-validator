@@ -171,7 +171,8 @@ def arousal_from_df(df: float, steer: Steer) -> float:
 # 輸出：(prompts, config)
 #   prompts：[{text, weight}, ...]，第一個一定是基本風格（權重 1.0）
 #   config：fixed 再加上這次算出的 density、brightness
-# 例：a = 0.25 → 放鬆提示詞權重 1.5×0.75 = 1.13、專注提示詞 1.5×0.25 = 0.38
+# 例：a = 0.5 → 放鬆提示詞權重 1.5×0.5 = 0.75、專注提示詞 1.5×0.5 = 0.75（兩個方向一樣重）
+#     a = 0.2 → 放鬆 1.5×0.8 = 1.2、專注 1.5×0.2 = 0.3（偏放鬆）
 def params_for(a: float, base_prompt: str, steer: Steer, fixed: dict) -> tuple[list[dict], dict]:
     """喚醒度 a → (提示詞清單, 完整設定)"""
     a = clamp(a, 0.0, 1.0)

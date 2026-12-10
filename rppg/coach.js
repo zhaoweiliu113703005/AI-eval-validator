@@ -305,4 +305,4 @@ export const isPlaying = () => !!ctl;
 // 給開發者在瀏覽器主控台測試用：可以假裝送出一筆心率，例如
 //   (await import('./rppg/coach.js')).debug.engine.emit('estimate', { hr: 90, face: true })
 // 用 getter（get engine()）是為了每次讀取都拿到「當下」的 engine，而不是載入時的 null。
-export const debug ={ get engine() { return engine; } };
+export const debug = { get engine() { return engine; } };

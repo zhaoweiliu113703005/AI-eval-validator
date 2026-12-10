@@ -45,7 +45,7 @@ export function isLocalPage() {
 // （AI 臨場教練網站：config.js 的 backendUrl 是空的 → 用網站自己的網址，由 Cloudflare Worker 轉送到 Render）
 // 輸出：後端網址字串，結尾不含斜線（.replace(/\/+$/, '') 會去掉結尾的 /）
 export function backendBase() {
-  const u =((app.settings && app.settings.musicBackendUrl) || '').trim().replace(/\/+$/, '');
+  const u = ((app.settings && app.settings.musicBackendUrl) || '').trim().replace(/\/+$/, '');
   if (u) return u;
   if (isLocalPage() || !DEPLOY.backendUrl) return location.origin;
   return DEPLOY.backendUrl.replace(/\/+$/, '');

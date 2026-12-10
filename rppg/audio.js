@@ -269,7 +269,7 @@ export class AudioEngine {
     if (this.recording && this.recording.samples < MAX_RECORD_SEC * fmt.rate) {
       // 錄音一律存成左右交錯的立體聲
       // （單聲道時把每個值重複兩次：k >> 1 就是 k 除以 2 取整數）
-      const st =ch === 2 ? i16.slice(0, frames * 2) : Int16Array.from({ length: frames * 2 }, (_, k) => i16[k >> 1]);
+      const st = ch === 2 ? i16.slice(0, frames * 2) : Int16Array.from({ length: frames * 2 }, (_, k) => i16[k >> 1]);
       this.recording.parts.push(st);
       this.recording.samples += frames;
       this.recording.rate = fmt.rate;
@@ -442,7 +442,7 @@ export class AudioEngine {
   // k = 漸變已經完成幾成（0~1），用直線內插算出目前的值；沒有漸變時直接回傳 this.df。
   currentDeltaF() {
     if (!this.ramp || !this.ctx) return this.df;
-    const k =Math.min(1, (this.ctx.currentTime - this.ramp.t0) / this.ramp.dur);
+    const k = Math.min(1, (this.ctx.currentTime - this.ramp.t0) / this.ramp.dur);
     return this.ramp.from + (this.ramp.to - this.ramp.from) * k;
   }
 
