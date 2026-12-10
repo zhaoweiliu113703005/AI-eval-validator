@@ -57,7 +57,7 @@
       followTag: "第 3 題・追問", question: "你提到期限很趕，最後的結果是什麼？你怎麼知道這個做法有效？",
       liveTx: "即時逐字稿",
       stop: "停止作答", repeat: "再唸一次題目",
-      alertTitle: "你好像有點緊張", alertBody: "心率比暖身時高出約 20%，聲音也偏急。要不要一邊回答，一邊在背景播放輕柔的放鬆音樂？",
+      alertTitle: "你好像有點緊張", alertBody: "你的表情和心率看起來比在等候室時緊繃。要不要一邊回答，一邊在背景播放輕柔的放鬆音樂？",
       listen: "播放放鬆音樂", keepGoing: "不用了",
       alertBodyHr: "心率比在等候室時高出約 {pct}%。要不要一邊回答，一邊在背景播放音樂？音樂會依你的心率自動調整。",
       musicTitle: "閉環音樂播放中", musicBody: "音樂和雙耳節拍在背景播放，面試照常進行。每 5 秒依心率調整：心率偏高時放鬆，平穩後轉為專注。",
@@ -76,7 +76,7 @@
       hrRest: "量測中", hrCalm: "bpm・平靜時 {b}", hrWeak: "訊號不足，請靠近鏡頭、光線充足", hrNoBase: "bpm・沒有量到平靜心率",
       musicElapsed: "已播放", volume: "音量", stopMusic: "停止音樂",
       liveTitle: "即時分析", tension: "綜合緊張程度", high: "偏高", tensionNote: "綜合表情、心率與聲音，和你暖身時的狀態比較",
-      metrics: [["眼神接觸", "72%", "看鏡頭的時間比例", 0], ["表情", "緊繃", "表情辨識 CNN", 1], ["心率", "96", "bpm・暖身時 78", 1], ["語速", "偏快", "每分鐘 268 字", 1]],
+      metrics: [["眼神接觸", "—", "看鏡頭的時間比例", 0], ["表情", "—", "表情辨識 CNN", 0], ["心率", "—", "bpm", 0], ["語速", "—", "開始說話後計算", 0]],
       expr: { loading: "載入表情模型中…", fail: "表情模型載入失敗", noFace: "找不到臉，請面向鏡頭", warm: "暖身中，建立基準", levels: ["放鬆", "略緊繃", "緊繃"],
         names: { angry: "生氣", disgust: "厭惡", fear: "害怕", happy: "開心", neutral: "中性", sad: "難過", surprise: "驚訝", contempt: "輕蔑" } },
       courseName: "深度學習概論・期中專題報告", presentSub: "課堂報告模式",
@@ -147,7 +147,7 @@
       mixShare: "{p}% 的時間", mixMoments: "值得注意的時段", mixHr: "心率 {v}", mixFace: "負面表情 {v}", pp: " 個百分點",
       mixNone: "這次沒有同時量到足夠的心率與表情（需要開著鏡頭、完成等候室，並持續至少 1 分鐘），所以無法比對。",
       mixNoMoments: "沒有表情和心率明顯不一致的時段。",
-      demo: "示意版本：目前尚未串接 AI 模型，畫面中的分析結果皆為範例資料。"
+      demo: "影像與聲音只在這台裝置分析；題目、追問與回饋由 AI 產生，僅供練習參考。"
     },
     en: {
       brand: "AI Practice Coach", home: "Home",
@@ -201,7 +201,7 @@
       followTag: "Question 3 · Follow-up", question: "You mentioned a tight deadline. What was the final outcome, and how do you know it worked?",
       liveTx: "Live transcript",
       stop: "Stop answering", repeat: "Repeat question",
-      alertTitle: "You seem a bit nervous", alertBody: "Your heart rate is about 20% above your warm-up level, and your voice sounds rushed. Want some soft relaxing music in the background while you keep answering?",
+      alertTitle: "You seem a bit nervous", alertBody: "You look more tense than you did in the waiting room. Want some soft relaxing music in the background while you keep answering?",
       listen: "Play relaxing music", keepGoing: "No thanks",
       alertBodyHr: "Your heart rate is about {pct}% above your waiting-room level. Want some background music while you keep answering? It adjusts to your heart rate.",
       musicTitle: "Closed-loop music on", musicBody: "Music and binaural beats play in the background while the interview continues. Every 5 s they follow your heart rate: relax when it is high, focus once it settles.",
@@ -220,7 +220,7 @@
       hrRest: "Measuring", hrCalm: "bpm · resting {b}", hrWeak: "Weak signal: move closer, add light", hrNoBase: "bpm · no resting rate",
       musicElapsed: "Playing for", volume: "Volume", stopMusic: "Stop music",
       liveTitle: "Live analysis", tension: "Overall nervousness", high: "High", tensionNote: "Combines expression, heart rate, and voice, compared with your warm-up",
-      metrics: [["Eye contact", "72%", "Time looking at camera", 0], ["Expression", "Tense", "Expression CNN", 1], ["Heart rate", "96", "bpm · warm-up 78", 1], ["Pace", "Fast", "162 words per min", 1]],
+      metrics: [["Eye contact", "—", "Time looking at camera", 0], ["Expression", "—", "Expression CNN", 0], ["Heart rate", "—", "bpm", 0], ["Pace", "—", "Measured once you speak", 0]],
       expr: { loading: "Loading expression model…", fail: "Couldn’t load the expression model", noFace: "No face found. Face the camera.", warm: "Warming up", levels: ["Relaxed", "A bit tense", "Tense"],
         names: { angry: "Angry", disgust: "Disgust", fear: "Fear", happy: "Happy", neutral: "Neutral", sad: "Sad", surprise: "Surprise", contempt: "Contempt" } },
       courseName: "Intro to Deep Learning · Midterm Project", presentSub: "Presentation mode",
@@ -291,7 +291,7 @@
       mixShare: "{p}% of the time", mixMoments: "Moments to look at", mixHr: "Heart rate {v}", mixFace: "Negative expressions {v}", pp: " pts",
       mixNone: "Not enough heart rate and expression data to compare (keep the camera on, finish the waiting room, and practice for at least 1 minute).",
       mixNoMoments: "No moments where expression and heart rate clearly disagreed.",
-      demo: "Prototype: no AI model is connected yet. All analysis results shown are sample data."
+      demo: "Video and audio are analyzed on this device only. Questions, follow-ups, and feedback are written by AI, for practice only."
     }
   };
 
@@ -507,23 +507,27 @@
   }
   setInterval(() => { if (route() === "prep") { paintPrep(); paintRest(); } }, 500);
 
-  // Layout: a large countdown ring in the middle; below it a small camera preview and the checklist side by side
+  // Layout: the camera preview sits at the top, right under the title, with the countdown beside it. The webcam is at
+  // the top of the screen, so looking up here keeps the face level (looking down hurts the forehead heart-rate signal
+  // and the expression reading). The tip and the checklist come below.
   function viewPrep() {
     const resting = HR.status === "rest";
     return `
-    <div class="wrap prep" style="padding-top:24px">
+    <div class="wrap prep" style="padding-top:16px">
       <div class="prep-head">
         <h1 class="page-title">${esc(t.prepTitle)}</h1>
         <p class="muted">${esc(t.prepSub)}</p>
       </div>
-      <div class="prep-hero" role="status">
-        <div class="pt-ring big" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="pt-track" cx="32" cy="32" r="29"/><circle class="pt-fill" id="restRing" cx="32" cy="32" r="29" pathLength="100"/></svg><b id="restSec">…</b></div>
-        <b class="prep-hero-title">${esc(t.prepHr)}</b>
-        <span class="muted" id="restLeft"></span>
-        <p class="prep-tip" id="prepNote">${esc(t.prepTip)}</p>
-      </div>
-      <div class="prep-row">
+      <div class="prep-top">
         <div class="prep-cam">${camBlock(false, true)}</div>
+        <div class="prep-hero" role="status">
+          <div class="pt-ring big" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="pt-track" cx="32" cy="32" r="29"/><circle class="pt-fill" id="restRing" cx="32" cy="32" r="29" pathLength="100"/></svg><b id="restSec">…</b></div>
+          <b class="prep-hero-title">${esc(t.prepHr)}</b>
+          <span class="muted" id="restLeft"></span>
+        </div>
+      </div>
+      <div class="prep-tipwrap"><p class="prep-tip" id="prepNote">${esc(t.prepTip)}</p></div>
+      <div class="prep-row">
         <div class="card stack prep-card">
           <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepQ)}</b><span class="muted" id="prepQ"></span></div></div>
           <div class="prep-step"><span class="prep-ic" aria-hidden="true"></span><div><b>${esc(t.prepHr)}</b><span class="muted" id="prepHr"></span></div></div>
@@ -855,8 +859,8 @@
               ${t.metrics.map((m, i) => `<div class="metric"${["mEye", "mExpr", "mHr", "mPace"][i] ? ` id="${["mEye", "mExpr", "mHr", "mPace"][i]}"` : ""}><span class="muted">${esc(m[0])}</span><span class="v ${m[3] ? "warn" : ""}">${esc(m[1])}</span><span class="muted sub" style="font-size:12px">${esc(m[2])}</span></div>`).join("")}
             </div>
             <div class="stack" style="gap:6px">
-              <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">${esc(t.tension)}</span><b id="tenseLvl" style="color:var(--warn)">${esc(t.high)}</b></div>
-              <div class="meter"><div id="tenseBar" style="width:78%"></div></div>
+              <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">${esc(t.tension)}</span><b id="tenseLvl" style="color:var(--ink-2)">—</b></div>
+              <div class="meter"><div id="tenseBar" style="width:4%"></div></div>
               <span class="muted" style="font-size:12px">${esc(t.tensionNote)}</span>
             </div>
           </div>
@@ -1397,7 +1401,6 @@
           </div>
         </div>
       </section>
-      ${aiOk ? "" : `<p class="demo-flag">${esc(t.demo)}</p>`}
     </div>`;
   }
 

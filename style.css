@@ -744,7 +744,7 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .mic-level { flex: none; width: 72px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .mic-level i { display: block; height: 100%; background: var(--ok); transform-origin: left center; transform: scaleX(0.03); transition: transform 0.12s linear; }
 /* "End and see report" at the bottom of the practice pages */
-.end-row { display: flex; justify-content: center; margin-top: 24px; }
+.end-row { display: flex; justify-content: flex-end; margin-top: 24px; }
 .end-row .btn { min-width: 220px; justify-content: center; }
 /* setup: the choices that apply to both modes, under the mode-specific fields */
 .setup-opts { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; margin-top: 4px; border-top: 1px solid var(--line-soft); }
@@ -758,3 +758,11 @@ body.on-prep {
     linear-gradient(color-mix(in srgb, var(--bg) 64%, transparent), color-mix(in srgb, var(--bg) 86%, transparent)),
     url("img/waiting-room.jpg") center / cover no-repeat fixed;
 }
+/* preparation page v2: camera at the top (near the webcam) with the countdown beside it */
+.prep .prep-head { margin-bottom: 16px; }
+.prep-top { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 36px; max-width: 900px; margin: 0 auto 18px; }
+.prep-top .prep-cam { flex: 1 1 360px; max-width: 520px; }
+.prep-top .prep-hero { flex: none; margin: 0; }
+.prep-tipwrap { display: flex; justify-content: center; margin: 0 auto 18px; }
+.prep-tipwrap .prep-tip { margin-top: 0; }
+.prep-row .prep-card { max-width: 520px; }
