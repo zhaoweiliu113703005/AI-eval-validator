@@ -1,4 +1,5 @@
-/* AI 臨場教練 — front-end prototype (heart rate, expression and music are live; questions, scores and feedback are still samples) */
+/* AI 臨場教練 — front end: camera analysis (heart rate, expression, face direction) and speech-to-text run in the browser;
+   questions, follow-ups and feedback come from the AI via the Cloudflare Worker in worker/ */
 (function () {
   "use strict";
 
@@ -8,18 +9,18 @@
       brand: "AI 臨場教練", home: "首頁",
       heroKicker: ["模擬面試", "課堂報告", "即時回饋"],
       heroTitle: ["上場之前，", "先在這裡練一次。"],
-      introBody: "AI 扮演面試官或台下聽眾，依你的履歷或簡報提問；同時在瀏覽器裡分析表情、眼神、心率與聲音，結束後給你逐題回饋。",
+      introBody: "AI 扮演面試官或台下聽眾，依你的履歷或報告內容提問；同時在瀏覽器裡分析表情、臉部朝向、心率與語速，結束後給你逐題回饋。",
       introStart: "開始練習", introSample: "看範例報告",
-      introAlt: "範例報告預覽：綜合分數 9.9，各項表現分數，以及作答過程的緊張程度曲線",
+      introAlt: "範例報告預覽：綜合分數 7.4，各項表現，以及作答過程的緊張程度曲線",
       hcBars: "表現分析", hcBarsMeta: "5 項",
-      hcBarItems: [["眼神接觸", 72], ["回答結構", 81], ["語速穩定", 58], ["表情自然", 66], ["聲音清晰", 88]],
+      hcBarItems: [["回答內容", 74], ["臉正對鏡頭", 71], ["語速穩定", 58], ["表情放鬆", 66], ["心率平穩", 62]], hcSample: "範例",
       hcScore: "綜合分數", hcCurve: "緊張程度", hcCurveMeta: "5 題",
       introFeat: [
         ["模擬面試", "AI 面試官依你的履歷出題，回答有問題才追問，每題最多 1 次。"],
-        ["課堂報告", "完整講完你的報告，AI 全程不打斷，結束後依內容提出 2–3 個問題。"],
-        ["即時分析", "表情、眼神、心率與語速，和你暖身時的狀態比較，找出哪一題最緊張。"],
+        ["課堂報告", "完整講完你的報告，AI 全程不打斷，結束後依內容提出 2–4 個問題。"],
+        ["即時分析", "心率與表情和你在等候室時比較，再加上臉部朝向與語速，找出哪一題最緊張。"],
         ["放鬆一下", "偵測到你很緊張時，可以選擇一邊回答、一邊播放依心率自動調整的音樂與雙耳節拍。"],
-        ["中英文都能練", "面試官的提問、追問和回饋報告都支援中文與英文，選好練習語言就能開始。"]
+        ["中英文都能練", "提問和追問用你選的練習語言，回饋報告跟著網頁的語言，中文、英文都可以。"]
       ],
       title: "設定這次練習",
       lede: "選擇模式、貼上職缺與履歷，就可以開始。",
@@ -46,18 +47,18 @@
       course: "課程與報告主題", coursePh: "例：深度學習概論／期中專題報告", upload: "上傳簡報", uploadHint: "支援 .pptx、.pdf，AI 會參考投影片的文字提問", slidesReading: "正在讀取投影片的文字…", slidesRead: "{name}：已讀出 {n} 頁的文字，AI 提問時會參考", slidesFail: "讀不到這份簡報的文字（可能是圖片或掃描檔），AI 會只依你的口頭報告提問。",
       qcount: "報告後提問數", speakLang: "練習語言",
       step3: "3　分析項目", relaxOpt: "偵測到我很緊張時，提示我可以一邊回答、一邊播放依心率調整的音樂（需戴耳機）",
-      privacy: "鏡頭畫面只在你的瀏覽器裡分析，不會上傳；只有你上傳的檔案和文字（履歷、職缺說明、逐字稿）會送給 AI 出題與評分。",
+      privacy: "鏡頭畫面和聲音只在你的瀏覽器裡分析，不會上傳。送給 AI 的只有文字和數字：履歷、職缺說明、作答逐字稿，以及心率與表情的統計數字（用來出題、評分與調整音樂）。",
       startI: "開始模擬面試", startP: "開始報告練習", starting: "正在準備題目…", qLabel: "第 {n} 題",
-      sensors: [["表情辨識", "自訓練 CNN"], ["眼神接觸", "MediaPipe 臉部偵測"], ["心率偵測", "rPPG，只用鏡頭"], ["語音分析", "即時逐字稿、語速、贅字"]],
+      sensors: [["表情辨識", "自訓練 CNN"], ["臉部朝向", "MediaPipe 臉部偵測"], ["心率偵測", "rPPG，只用鏡頭"], ["語音辨識", "即時逐字稿、語速、贅字"]],
       on: "已開啟",
       end: "結束並看報告",
       steps: ["自我介紹", "應徵動機", "行為題", "專業知識", "履歷深入"],
       ivName: "AI 面試官", ivListen: "聆聽中", ivSpeak: "說話中",
-      local: "影像只在本機分析", hrTag: "額頭區域：心率偵測", recording: "作答中", camOn: "開啟鏡頭", camOff: "關閉鏡頭", camFail: "無法開啟鏡頭，請檢查瀏覽器權限。",
+      local: "影像只在本機分析", hrTag: "臉部區域：心率偵測", recording: "作答中", camOn: "開啟鏡頭", camOff: "關閉鏡頭", camFail: "無法開啟鏡頭，請檢查瀏覽器權限。",
       followTag: "第 3 題・追問", question: "你提到期限很趕，最後的結果是什麼？你怎麼知道這個做法有效？",
       liveTx: "即時逐字稿",
       stop: "停止作答", repeat: "再唸一次題目",
-      alertTitle: "你好像有點緊張", alertBody: "你的表情和心率看起來比在等候室時緊繃。要不要一邊回答，一邊在背景播放輕柔的放鬆音樂？",
+      alertTitle: "你好像有點緊張", alertBody: "你的表情和心率看起來比在等候室時緊繃。要不要一邊回答，一邊在背景播放依心率調整的音樂？",
       listen: "播放放鬆音樂", keepGoing: "不用了",
       alertBodyHr: "心率比在等候室時高出約 {pct}%。要不要一邊回答，一邊在背景播放音樂？音樂會依你的心率自動調整。",
       musicTitle: "閉環音樂播放中", musicBody: "音樂和雙耳節拍在背景播放，面試照常進行。每 5 秒依心率調整：心率偏高時放鬆，平穩後轉為專注。",
@@ -75,27 +76,27 @@
       prepTip: "請自然坐好、臉在畫面中、頭部不要動，慢慢呼吸。", prepSkip: "跳過心率量測", prepBack: "返回設定", prepWaitQ: "心率量好了，題目還在準備，好了會自動開始。",
       hrRest: "量測中", hrCalm: "bpm・平靜時 {b}", hrWeak: "訊號不足，請靠近鏡頭、光線充足", hrNoBase: "bpm・沒有量到平靜心率",
       musicElapsed: "已播放", volume: "音量", stopMusic: "停止音樂",
-      liveTitle: "即時分析", tension: "綜合緊張程度", high: "偏高", tensionNote: "綜合表情、心率與聲音，和你暖身時的狀態比較",
-      metrics: [["眼神接觸", "—", "看鏡頭的時間比例", 0], ["表情", "—", "表情辨識 CNN", 0], ["心率", "—", "bpm", 0], ["語速", "—", "開始說話後計算", 0]],
+      liveTitle: "即時分析", tension: "綜合緊張程度", high: "偏高", tensionNote: "綜合表情與心率，和你在等候室時的狀態比較",
+      metrics: [["臉部朝向", "—", "臉正對鏡頭的時間", 0], ["表情", "—", "表情辨識 CNN", 0], ["心率", "—", "bpm", 0], ["語速", "—", "開始說話後計算", 0]],
       expr: { loading: "載入表情模型中…", fail: "表情模型載入失敗", noFace: "找不到臉，請面向鏡頭", warm: "暖身中，建立基準", levels: ["放鬆", "略緊繃", "緊繃"],
         names: { angry: "生氣", disgust: "厭惡", fear: "害怕", happy: "開心", neutral: "中性", sad: "難過", surprise: "驚訝", contempt: "輕蔑" } },
-      courseName: "深度學習概論・期中專題報告", presentSub: "課堂報告模式",
+      presentSub: "課堂報告模式",
       phase1: "報告中", phase2: "AI 提問",
       slideNo: "投影片 4 / 12", slideTitle: "系統架構：哪些是我們自己訓練的模型", slideBody: "表情辨識與語音情緒兩個 CNN 自行訓練，Gemini、Whisper、MediaPipe 則串接現成模型。",
       prev: "上一張", next: "下一張", elapsed: "已報告", suggest: "建議 8 分鐘",
-      listenTitle: "AI 正在聆聽，不會打斷你", listenBody: "請把報告完整講完。AI 會記下你的內容和投影片重點，結束後再提問。",
+      listenTitle: "AI 正在聆聽，不會打斷你", listenBody: "請把報告完整講完。AI 會記下你講的內容（有上傳投影片也會參考），結束後再提問。",
       done: "我講完了，開始提問", qaTitle: "AI 根據你的報告提出 3 個問題", redo: "重新報告", answerBtn: "開始回答",
-      qa: [["問題 1・目前", "你提到表情辨識是自己訓練的，訓練資料的「緊張」標籤是怎麼定義的？"], ["問題 2", "如果使用者在報告時一直移動，心率偵測的準確度會受到什麼影響？"], ["問題 3", "你們怎麼驗證放鬆音樂真的有效果？"]],
+      qa: [["問題 1", "你們這份報告最核心的結論是什麼？支持它的證據是什麼？"], ["問題 2", "你們的資料或案例是怎麼挑選的？可能有什麼偏誤？"], ["問題 3", "如果再多一個月，你們會怎麼改進這份研究？"], ["問題 4", "這個結果可以推廣到其他情境嗎？有什麼限制？"]],
       pMetrics: [["眼神接觸", "—"], ["表情", "—"], ["語速", "—"], ["心率", "—"]],
       pNote: "眼神接觸以臉是否正對鏡頭估計；語速來自即時逐字稿。",
       reportHead: "回饋報告", reportSub: "投資銀行部暑期實習・模擬面試", again: "再練一次",
-      total: "總分", delta: "比上次 +0.8",
+      total: "總分", sampleBadge: "範例報告",
       summary: "內容有具體經驗，結構清楚；主要可以加強的是講出結果與數字，以及第 3 題開始的緊張感。",
-      stats: [["眼神接觸", "71%", "目標 70% 以上"], ["平均語速", "偏快", "每分鐘 248 字"], ["贅字", "14 次", "「然後」最多"], ["平均心率", "89", "bpm・暖身 78"]],
-      scoreAria: "總分 7.4 分（滿分 10 分），比上次進步 0.8 分", statOk: "達標", statWarn: "留意",
+      stats: [["臉正對鏡頭", "71%", "低於 60% 會提醒"], ["平均語速", "偏快", "每分鐘 248 字"], ["贅字", "14 次", "「然後」最多"], ["平均心率", "89", "bpm・暖身 78"]],
+      scoreAria: "範例總分 7.4 分（滿分 10 分）", statOk: "達標", statWarn: "留意",
       curveTitle: "緊張程度與心率變化",
       chartHint: "滑過圖表，或點一下圖表後用鍵盤左右鍵，可以看每個時間點的數值。",
-      chartTension: "綜合緊張程度", chartTensionSub: "0–100・綜合表情、心率與聲音，和暖身時比較",
+      chartTension: "綜合緊張程度", chartTensionSub: "0–100・綜合表情與心率，和等候室時比較",
       chartHr: "心率", chartHrSub: "bpm・虛線是暖身時的心率",
       peak: "最高", warmup: "暖身",
       musicOn: "音樂播放中",
@@ -113,13 +114,13 @@
         ["第 5 題・履歷深入", "個案競賽的貢獻", "7.9", "你在個案競賽中的具體貢獻是什麼？", "清楚說出自己負責財務模型，以及團隊最後的名次。", "我主要是幫忙做一些分析", "「幫忙」會讓貢獻聽起來很小，可以直接說明你負責的部分與成果。", "我負責建立〔請填入：模型或分析名稱〕，找出〔請填入：關鍵發現〕，成為我們提案的核心論點。", ["有成果", "用詞可更主動"]]
       ],
       levelNames: ["低", "中", "偏高"], paceUnit: "字/分", paceNames: ["偏慢", "適中", "偏快"], eyeSub: "臉正對鏡頭的時間", paceSub: "這一題的語速",
-      stEye: "眼神接觸", stEyeSub: "臉正對鏡頭的時間（估計）", stPace: "平均語速", stFill: "贅字", stFillSub: "最多：{w}", stNoSpeech: "沒有作答紀錄",
+      stEye: "臉正對鏡頭", stEyeSub: "臉正對鏡頭的時間（估計）", stPace: "平均語速", stFill: "贅字", stFillSub: "最多：{w}", stNoSpeech: "沒有作答紀錄",
       presHint: "請在另一個視窗播放簡報，這裡會即時把你講的話轉成文字；講完後教授會依內容提問。", presTx: "報告逐字稿",
       presDone: "我講完了，開始提問", presMaking: "教授正在看你的報告內容出題…", qaTitleN: "教授根據你的報告提出 {n} 個問題", presNoTalk: "還沒有聽到報告內容，請先講一段再結束。",
       presEnd: "問題就到這裡，謝謝你的報告。", profName: "AI 教授",
       ansStart: "開始作答", ansDone: "完成作答", ansThinking: "面試官思考中…", ansSpeaking: "面試官說話中…",
       ansListening: "聆聽中：說完請按「完成作答」", ansEmpty: "沒有聽到回答，請再說一次。", txIdle: "面試官唸完題目後會開始聆聽，你說的話會即時出現在這裡。",
-      sttLoading: "語音辨識模型下載中 {p}%（第一次約 200 MB，之後瀏覽器會記住）", sttFail: "語音辨識無法使用，請直接打字作答。", micLevel: "麥克風音量", typePh: "在這裡輸入你的回答",
+      sttLoading: "語音辨識模型下載中 {p}%（第一次約 200 MB，之後瀏覽器會記住）。下載完成前可以先打字作答。", sttFail: "語音辨識無法使用，請直接打字作答。", micLevel: "麥克風音量", typePh: "在這裡輸入你的回答",
       micFail: "無法使用麥克風，請檢查瀏覽器權限；也可以直接打字作答。", followLabel: "第 {n} 題・追問",
       ivEnd: "今天的面試就到這裡，謝謝你。", ended: "面試結束，辛苦了！", toReport: "看回饋報告",
       aiLoading: "AI 正在依你的回答評分、寫逐題回饋，大約 10 到 30 秒…", aiFail: "AI 回饋暫時無法產生（{r}），可能是 AI 服務太忙。請等幾秒再按「重新產生」。", aiRetry: "重新產生",
@@ -129,7 +130,7 @@
       chartHrSubReal: "bpm・虛線是等候室的平靜心率", chartEmpty: "這段時間沒有可靠的讀數",
       exprAltReal: "表情緊繃程度折線圖（這次練習的實測資料）", hrAltReal: "心率折線圖（這次練習的實測資料）",
       legendRelax: "音樂・放鬆模式", legendFocus: "音樂・專注模式",
-      realNote: "心率、表情與音樂紀錄是這次練習的實際量測，只存在這個瀏覽器分頁，不會上傳。",
+      realNote: "心率、表情與音樂紀錄是這次練習的實際量測，存在這個瀏覽器分頁裡；影像不會上傳，送給 AI 的只有統計數字。",
       realStats: { avgHr: "平均心率", peakHr: "最高心率", tense: "表情緊繃時間", music: "背景音樂" },
       stBase: "bpm・等候室 {b}", stNoBase: "bpm・沒有量到平靜心率", stAt: "bpm・{at}", stTenseSub: "和暖身時的表情比較（CNN）",
       stMusicSub: "放鬆 {r}・專注 {f}", stNoMusic: "這次沒有播放", stNone: "—",
@@ -153,18 +154,18 @@
       brand: "AI Practice Coach", home: "Home",
       heroKicker: ["Mock interviews", "Class presentations", "Live feedback"],
       heroTitle: ["Rehearse it here,", "before the real thing."],
-      introBody: "AI plays your interviewer or your audience and asks about your resume or slides, while your browser reads your expressions, eye contact, heart rate, and voice. You get feedback on every question.",
+      introBody: "AI plays your interviewer or your audience and asks about your resume or your talk, while your browser reads your expression, face direction, heart rate, and pace. You get feedback on every question.",
       introStart: "Start practicing", introSample: "See a sample report",
-      introAlt: "Sample report preview: overall score 9.9, scores per skill, and a nervousness curve over the session",
+      introAlt: "Sample report preview: overall score 7.4, per-skill results, and a nervousness curve over the session",
       hcBars: "Performance", hcBarsMeta: "5 skills",
-      hcBarItems: [["Eye contact", 72], ["Structure", 81], ["Steady pace", 58], ["Expression", 66], ["Clear voice", 88]],
+      hcBarItems: [["Answers", 74], ["Facing camera", 71], ["Steady pace", 58], ["Relaxed face", 66], ["Steady heart", 62]], hcSample: "Sample",
       hcScore: "Overall score", hcCurve: "Nervousness", hcCurveMeta: "5 questions",
       introFeat: [
         ["Mock interview", "An AI interviewer asks about your resume and follows up only when an answer has a real gap, at most once per question."],
-        ["Class presentation", "Give your full talk without interruption. The AI then asks 2–3 questions about your content."],
-        ["Live analysis", "Expression, eye contact, heart rate, and pace, compared with your warm-up to find where you got nervous."],
+        ["Class presentation", "Give your full talk without interruption. The AI then asks 2–4 questions about your content."],
+        ["Live analysis", "Heart rate and expression are compared with the waiting room, plus face direction and pace, to find where you got nervous."],
         ["Take a breath", "When you seem very nervous, you can play music and binaural beats that adjust to your heart rate while you keep answering."],
-        ["Chinese or English", "Questions, follow-ups, and the feedback report all work in Chinese and English. Just pick your practice language."]
+        ["Chinese or English", "Questions and follow-ups use your practice language; the feedback report follows the website language. Both Chinese and English work."]
       ],
       title: "Set up your practice",
       lede: "Pick a mode, add the job and your resume, and you are ready to start.",
@@ -190,18 +191,18 @@
       course: "Course and topic", coursePh: "e.g. Intro to Deep Learning / Midterm project", upload: "Upload slides", uploadHint: ".pptx or .pdf; the AI uses the slide text for its questions", slidesReading: "Reading the slide text…", slidesRead: "{name}: text read from {n} pages; the AI will use it for its questions", slidesFail: "No text could be read from these slides (they may be images or a scan). The AI will ask about your talk only.",
       qcount: "Questions after presentation", speakLang: "Practice language",
       step3: "3　Analysis", relaxOpt: "When I seem very nervous, offer music that adjusts to my heart rate while I keep answering (headphones needed)",
-      privacy: "Camera video is analyzed only in your browser and never uploaded. Only your uploaded files and text (resume, job description, transcript) are sent to the AI for questions and scoring.",
+      privacy: "Camera video and audio are analyzed only in your browser and never uploaded. Only text and numbers go to the AI: your resume, the job description, your answer transcript, and heart-rate and expression statistics (for questions, scoring, and the music).",
       startI: "Start mock interview", startP: "Start presentation practice", starting: "Preparing questions…", qLabel: "Question {n}",
-      sensors: [["Facial expression", "Self-trained CNN"], ["Eye contact", "MediaPipe face detection"], ["Heart rate", "rPPG, camera only"], ["Voice analysis", "Live transcript, pace, fillers"]],
+      sensors: [["Facial expression", "Self-trained CNN"], ["Face direction", "MediaPipe face detection"], ["Heart rate", "rPPG, camera only"], ["Speech", "Live transcript, pace, fillers"]],
       on: "On",
       end: "End and see report",
       steps: ["Intro", "Motivation", "Behavioral", "Technical", "Resume"],
       ivName: "AI interviewer", ivListen: "Listening", ivSpeak: "Speaking",
-      local: "Video analyzed on this device only", hrTag: "Forehead: heart rate", recording: "Answering", camOn: "Turn on camera", camOff: "Turn off camera", camFail: "Couldn’t open the camera. Check your browser permissions.",
+      local: "Video analyzed on this device only", hrTag: "Face: heart rate", recording: "Answering", camOn: "Turn on camera", camOff: "Turn off camera", camFail: "Couldn’t open the camera. Check your browser permissions.",
       followTag: "Question 3 · Follow-up", question: "You mentioned a tight deadline. What was the final outcome, and how do you know it worked?",
       liveTx: "Live transcript",
       stop: "Stop answering", repeat: "Repeat question",
-      alertTitle: "You seem a bit nervous", alertBody: "You look more tense than you did in the waiting room. Want some soft relaxing music in the background while you keep answering?",
+      alertTitle: "You seem a bit nervous", alertBody: "Your expression and heart rate look more tense than in the waiting room. Want background music that adapts to your heart rate while you keep answering?",
       listen: "Play relaxing music", keepGoing: "No thanks",
       alertBodyHr: "Your heart rate is about {pct}% above your waiting-room level. Want some background music while you keep answering? It adjusts to your heart rate.",
       musicTitle: "Closed-loop music on", musicBody: "Music and binaural beats play in the background while the interview continues. Every 5 s they follow your heart rate: relax when it is high, focus once it settles.",
@@ -219,27 +220,27 @@
       prepTip: "Sit naturally, keep your face in view and your head still, and breathe slowly.", prepSkip: "Skip the heart-rate check", prepBack: "Back to setup", prepWaitQ: "Heart rate done. The questions are still coming; the interview starts as soon as they are ready.",
       hrRest: "Measuring", hrCalm: "bpm · resting {b}", hrWeak: "Weak signal: move closer, add light", hrNoBase: "bpm · no resting rate",
       musicElapsed: "Playing for", volume: "Volume", stopMusic: "Stop music",
-      liveTitle: "Live analysis", tension: "Overall nervousness", high: "High", tensionNote: "Combines expression, heart rate, and voice, compared with your warm-up",
-      metrics: [["Eye contact", "—", "Time looking at camera", 0], ["Expression", "—", "Expression CNN", 0], ["Heart rate", "—", "bpm", 0], ["Pace", "—", "Measured once you speak", 0]],
+      liveTitle: "Live analysis", tension: "Overall nervousness", high: "High", tensionNote: "Combines expression and heart rate, compared with the waiting room",
+      metrics: [["Face direction", "—", "Time facing the camera", 0], ["Expression", "—", "Expression CNN", 0], ["Heart rate", "—", "bpm", 0], ["Pace", "—", "Measured once you speak", 0]],
       expr: { loading: "Loading expression model…", fail: "Couldn’t load the expression model", noFace: "No face found. Face the camera.", warm: "Warming up", levels: ["Relaxed", "A bit tense", "Tense"],
         names: { angry: "Angry", disgust: "Disgust", fear: "Fear", happy: "Happy", neutral: "Neutral", sad: "Sad", surprise: "Surprise", contempt: "Contempt" } },
-      courseName: "Intro to Deep Learning · Midterm Project", presentSub: "Presentation mode",
+      presentSub: "Presentation mode",
       phase1: "Presenting", phase2: "AI questions",
       slideNo: "Slide 4 / 12", slideTitle: "System architecture: which models we trained ourselves", slideBody: "We trained two CNNs for facial expression and speech emotion, and integrated Gemini, Whisper, and MediaPipe.",
       prev: "Previous slide", next: "Next slide", elapsed: "Elapsed", suggest: "8 min suggested",
-      listenTitle: "The AI is listening and won’t interrupt", listenBody: "Give your full presentation. The AI notes your content and slide highlights, then asks questions at the end.",
+      listenTitle: "The AI is listening and won’t interrupt", listenBody: "Give your full presentation. The AI notes what you say (and your slides, if you uploaded them), then asks questions at the end.",
       done: "I’m done, start Q&A", qaTitle: "The AI has 3 questions about your presentation", redo: "Present again", answerBtn: "Start answering",
-      qa: [["Question 1 · Current", "You said the expression model is self-trained. How did you define the “nervous” label in your data?"], ["Question 2", "If the user keeps moving while presenting, how does that affect heart rate accuracy?"], ["Question 3", "How will you verify that the relaxing music actually works?"]],
+      qa: [["Question 1", "What is the main conclusion of your presentation, and what evidence supports it?"], ["Question 2", "How did you choose your data or cases, and what bias could that introduce?"], ["Question 3", "With one more month, how would you improve this study?"], ["Question 4", "Would this result hold in other settings? What are its limits?"]],
       pMetrics: [["Eye contact", "—"], ["Expression", "—"], ["Pace", "—"], ["Heart rate", "—"]],
       pNote: "Eye contact is estimated from whether your face points at the camera; pace comes from the live transcript.",
       reportHead: "Feedback report", reportSub: "Investment Banking Summer Intern · Mock interview", again: "Practice again",
-      total: "Overall", delta: "+0.8 vs. last time",
+      total: "Overall", sampleBadge: "Sample report",
       summary: "Your answers include concrete experiences and clear structure. Focus on stating results with numbers, and on the nervousness that starts at question 3.",
-      stats: [["Eye contact", "71%", "Target 70%+"], ["Avg. pace", "Fast", "158 words per min"], ["Fillers", "14", "“like” most often"], ["Avg. heart rate", "89", "bpm · warm-up 78"]],
-      scoreAria: "Overall score 7.4 out of 10, up 0.8 from last time", statOk: "On target", statWarn: "Watch",
+      stats: [["Facing camera", "71%", "Flagged below 60%"], ["Avg. pace", "Fast", "158 words per min"], ["Fillers", "14", "“like” most often"], ["Avg. heart rate", "89", "bpm · warm-up 78"]],
+      scoreAria: "Sample overall score 7.4 out of 10", statOk: "On target", statWarn: "Watch",
       curveTitle: "Nervousness and heart rate",
       chartHint: "Hover over a chart, or click it and use the left/right arrow keys, to see each moment.",
-      chartTension: "Overall nervousness", chartTensionSub: "0–100 · expression, heart rate, and voice vs. warm-up",
+      chartTension: "Overall nervousness", chartTensionSub: "0–100 · expression and heart rate vs. the waiting room",
       chartHr: "Heart rate", chartHrSub: "bpm · dashed line is your warm-up rate",
       peak: "Peak", warmup: "Warm-up",
       musicOn: "Music on",
@@ -257,13 +258,13 @@
         ["Q5 · Resume", "Your role in a case competition", "7.9", "What exactly did you contribute in the case competition?", "You clearly said you built the financial model and shared the team’s final ranking.", "I mainly helped with some analysis", "“Helped” makes your role sound small. State what you owned and what it achieved.", "I built [Fill in: model or analysis], which revealed [Fill in: key finding] and became the core of our pitch.", ["Has results", "Use stronger verbs"]]
       ],
       levelNames: ["Low", "Medium", "High"], paceUnit: "wpm", paceNames: ["Slow", "Good", "Fast"], eyeSub: "Time facing the camera", paceSub: "Pace of this answer",
-      stEye: "Eye contact", stEyeSub: "Time facing the camera (estimate)", stPace: "Avg. pace", stFill: "Fillers", stFillSub: "Most: {w}", stNoSpeech: "No answers recorded",
+      stEye: "Facing camera", stEyeSub: "Time facing the camera (estimate)", stPace: "Avg. pace", stFill: "Fillers", stFillSub: "Most: {w}", stNoSpeech: "No answers recorded",
       presHint: "Play your slides in another window. What you say is transcribed here live; when you finish, the professor asks questions about it.", presTx: "Presentation transcript",
       presDone: "I’m done, start Q&A", presMaking: "The professor is reading your talk and preparing questions…", qaTitleN: "The professor has {n} questions about your presentation", presNoTalk: "I haven’t heard your presentation yet. Please speak for a while first.",
       presEnd: "That’s all my questions. Thank you for your presentation.", profName: "AI professor",
       ansStart: "Start answering", ansDone: "Done answering", ansThinking: "The interviewer is thinking…", ansSpeaking: "The interviewer is speaking…",
       ansListening: "Listening: press “Done answering” when you finish", ansEmpty: "I didn’t catch an answer. Please try again.", txIdle: "After the interviewer reads the question, it starts listening and your words appear here live.",
-      sttLoading: "Downloading the speech model {p}% (about 200 MB the first time; the browser keeps it)", sttFail: "Speech recognition isn’t available. Please type your answer.", micLevel: "Microphone level", typePh: "Type your answer here",
+      sttLoading: "Downloading the speech model {p}% (about 200 MB the first time; the browser keeps it). You can type your answer until it is ready.", sttFail: "Speech recognition isn’t available. Please type your answer.", micLevel: "Microphone level", typePh: "Type your answer here",
       micFail: "Couldn’t use the microphone. Check browser permissions, or type your answer.", followLabel: "Question {n} · Follow-up",
       ivEnd: "That’s all for today’s interview. Thank you.", ended: "Interview finished. Well done!", toReport: "See feedback report",
       aiLoading: "The AI is scoring your answers and writing feedback, about 10 to 30 seconds…", aiFail: "AI feedback isn’t available right now ({r}); the AI service may be busy. Wait a few seconds, then press “Try again”.", aiRetry: "Try again",
@@ -273,7 +274,7 @@
       chartHrSubReal: "bpm · dashed line is your waiting-room resting rate", chartEmpty: "No reliable readings in this period",
       exprAltReal: "Line chart of facial tension (measured in this session)", hrAltReal: "Line chart of heart rate (measured in this session)",
       legendRelax: "Music · relax mode", legendFocus: "Music · focus mode",
-      realNote: "Heart rate, expression, and music are measured from this session and kept only in this browser tab.",
+      realNote: "Heart rate, expression, and music are measured from this session and kept in this browser tab. Video is never uploaded; only summary numbers go to the AI.",
       realStats: { avgHr: "Avg. heart rate", peakHr: "Peak heart rate", tense: "Time looking tense", music: "Background music" },
       stBase: "bpm · resting {b}", stNoBase: "bpm · no resting rate", stAt: "bpm · {at}", stTenseSub: "Expression vs. your warm-up (CNN)",
       stMusicSub: "Relax {r} · Focus {f}", stNoMusic: "Not played this time", stNone: "—",
@@ -306,7 +307,7 @@
     session: null,        // { id, questions: [{ id, stage, text }], idx, mock } from /api/start; null = sample question
     // Setup form values, kept here so re-rendering (mode / language switch) doesn't wipe what the user typed.
     // These are what the backend /api/start call will need.
-    form: { track: 0, job: 0, jd: "", resume: "", speakLang: "", qcount: 3, relax: true, course: "" },  // speakLang "" = follow UI language; report uses the same language
+    form: { track: 0, job: 0, jd: "", resume: "", speakLang: "", qcount: 3, relax: true, course: "" },  // speakLang "" = follow UI language (questions); the report follows the UI language
     files: { jd: null, resume: null },  // { name, size, text } of an uploaded file whose text was added to the box
     slides: null,                       // { name, pages, text } read from the uploaded slides (presentation mode)
     camStream: null,
@@ -441,7 +442,7 @@
   // Without the backend (or opening #interview directly) the sample questions are used, so answering still works.
   function ensureSession() {
     if (state.session) return;
-    state.session = newSession({ mock: true, questions: t.qs.map((q, i) => ({ id: `q${i + 1}`, stage: i + 1, text: q[3] })) });
+    state.session = newSession({ mock: true, questions: I18N[practiceLang()].qs.map((q, i) => ({ id: `q${i + 1}`, stage: i + 1, text: q[3] })) });
   }
 
   // "Start mock interview" opens the preparation page (#prep): the AI writes the questions while the camera measures
@@ -599,7 +600,7 @@
   }, { passive: true });
 
   function viewIntro() {
-    const score = 9.9;   // the landing-page preview card only; the sample report keeps 7.4
+    const score = 7.4;   // the landing-page preview card: the same numbers as the sample report
     return `
     <section class="hx">
       <div class="hx-inner">
@@ -622,7 +623,7 @@
             <svg viewBox="0 0 120 66"><path class="hg-off" d="M10 60A50 50 0 0 1 110 60" pathLength="100"/><path class="hg-on" d="M10 60A50 50 0 0 1 110 60" pathLength="100" stroke-dasharray="${score * 10} 100"/></svg>
             <span class="hc-n">${score}</span>
           </div>
-          <span class="hc-cap">${esc(t.delta)}</span>
+          <span class="hc-cap">${esc(t.hcSample)}</span>
         </div>
         <div class="hc hc-curve">
           <div class="hc-head"><span class="hc-ic">${sparkIcon}</span><b>${esc(t.hcCurve)}</b><span class="hc-meta">${esc(t.hcCurveMeta)}</span></div>
@@ -981,8 +982,8 @@
         <section class="col-main">
           ${talk ? `
             <div class="slide">
-              <div class="slide-body"><small>${esc(t.presentSub)}</small><strong>${esc(state.form.course || t.courseName)}</strong><span>${esc(t.presHint)}</span></div>
-              <div class="slide-foot"><span class="muted" style="font-size:14px">${esc(t.elapsed)} <span id="timer">${fmt(seconds)}</span>・${esc(t.suggest)}</span></div>
+              <div class="slide-body"><small>${esc(t.presentSub)}</small><strong>${esc(state.form.course || t.present)}</strong><span>${esc(t.presHint)}</span></div>
+              <div class="slide-foot"><span class="muted" style="font-size:14px">${esc(t.elapsed)} <span id="timer">${fmt(seconds)}</span></span></div>
             </div>
             ${PRES.warm === "ask" ? `<div class="card stack">
               <div class="ask"><span class="avatar">AI</span><div><span class="muted">${esc(t.warmTag)}</span><p>${esc(t.warmAskP)}</p></div></div>
@@ -1397,6 +1398,7 @@
         if (faces.length && run.exprBase !== null && run.exprBase !== undefined) {
           metrics.tense_pct = (100 * faces.filter((x) => x[1] - run.exprBase > 0.08).length) / faces.length;
         }
+        metrics.music_sec = run.samples.filter((x) => x[2]).length;   // one sample per second
       }
       const f = state.form, shown = I18N[state.lang].tracks[f.track][1];   // report in the website language
       fetch("api/report", {
@@ -1407,8 +1409,8 @@
       })
         .then(async (res) => {
           const data = await res.json().catch(() => ({}));
-          ses.report = res.ok && Array.isArray(data.questions) ? { status: "ok", data }
-            : { status: "fail", reason: data.reason || "HTTP " + res.status };
+          ses.report = res.ok && Array.isArray(data.questions) && !data.mock ? { status: "ok", data }
+            : { status: "fail", reason: data.mock ? "no_ai_key" : data.reason || "HTTP " + res.status };
         })
         .catch(() => { ses.report = { status: "fail", reason: "offline" }; })
         .then(() => {
@@ -1465,7 +1467,7 @@
     return `
     <div class="wrap stack report" style="gap:24px">
       <div class="page-head">
-        <div><h1 class="page-title">${esc(t.reportHead)}</h1><span class="muted" style="font-size:14px">${esc(real ? runTitle(M.run) : isSample ? t.reportSub : "")}</span></div>
+        <div><h1 class="page-title">${esc(t.reportHead)}${isSample ? ` <span class="chip sample-badge">${esc(t.sampleBadge)}</span>` : ""}</h1><span class="muted" style="font-size:14px">${esc(real ? runTitle(M.run) : isSample ? t.reportSub : "")}</span></div>
         <a class="btn primary small" href="#setup">${esc(t.again)}</a>
       </div>
       <section class="card verdict">
@@ -1474,7 +1476,6 @@
           <div class="gauge-c" aria-hidden="true">
             <div><span class="n">${scoreTxt}</span><span class="of">/10</span></div>
             <span class="muted">${esc(t.total)}</span>
-            ${isSample ? `<span class="delta">${esc(t.delta)}</span>` : ""}
           </div>
         </div>
         <div class="stack" style="flex:1 1 420px;min-width:0;gap:18px">
@@ -1513,7 +1514,7 @@
             <div class="stack" style="gap:6px"><h4 class="h-warn" style="margin:0">${esc(t.fix)}</h4>
               <div class="box stack" style="gap:6px">${q[5] ? `<span class="muted" style="font-size:14px">${esc(t.youSaid)}</span><span style="font-weight:500">「${esc(q[5])}」</span>` : ""}<span>${esc(q[6])}</span></div>
             </div>
-            <div class="stack" style="gap:6px"><h4 class="h-blue" style="margin:0">${esc(t.better)}</h4><p class="box blue" style="margin:0;line-height:1.8">${esc(q[7])}</p><span class="muted" style="font-size:12px">${esc(t.fillNote)}</span></div>
+            <div class="stack" style="gap:6px"><h4 class="h-blue" style="margin:0">${esc(t.better)}</h4><p class="box blue" style="margin:0;line-height:1.8">${esc(q[7])}</p>${/〔請填入|\[Fill in/.test(q[7]) ? `<span class="muted" style="font-size:12px">${esc(t.fillNote)}</span>` : ""}</div>
             <div class="chips">${q[8].map((c) => `<span class="chip">${esc(c)}</span>`).join("")}</div>
           </div>
         </div>`}
@@ -2085,7 +2086,7 @@
           STT.status = "ready";
           resolve();
           paintTx();
-          if (ANS.mode === "listening" && !STT.on) startListening();
+          if (ANS.mode === "listening" && !STT.on && !ANS.typed.trim()) { ANS.mode = "idle"; startListening(); }
         } else if (m.type === "result") onSttResult(m);
         else if (m.type === "error") reject(new Error(m.message));
       };
@@ -2213,7 +2214,7 @@
     try { const res = await fetch("api/start", { method: "POST", body: fd }); if (res.ok) data = await res.json(); } catch (e) { /* sample below */ }
     if (route() !== "present") return;
     const qs = data && Array.isArray(data.questions) && data.questions.length ? data.questions
-      : t.qa.slice(0, state.form.qcount || 3).map((q, i) => ({ id: `q${i + 1}`, stage: i + 1, text: q[1] }));
+      : I18N[practiceLang()].qa.slice(0, state.form.qcount || 3).map((q, i) => ({ id: `q${i + 1}`, stage: i + 1, text: q[1] }));
     state.session = newSession({ session_id: data && data.session_id, mock: !data || !!data.mock, questions: qs });
     state.session.kind = "present";
     state.session.warm = "done";
@@ -2363,7 +2364,7 @@
   }
 
   function transcriptBox(title) {
-    return STT.status === "fail" && (ANS.mode === "listening" || ANS.mode === "idle")
+    return STT.status !== "ready" && (ANS.mode === "listening" || ANS.mode === "idle")
       ? `<textarea id="typedAnswer" class="tx-type" rows="4" placeholder="${esc(t.typePh)}">${esc(ANS.typed)}</textarea>`
       : `<div class="tx" id="liveTx" aria-live="polite"><span class="tx-head"><span class="muted">${esc(title)}</span>${STT.on ? `<span class="mic-level" title="${esc(t.micLevel)}" aria-hidden="true"><i id="micLvl"></i></span>` : ""}</span><span id="txText"></span></div>`;
   }
@@ -2520,7 +2521,7 @@
       seconds = 0; render(); startListening();
     }
     else if (a === "sel") { state.sel = Number(el.dataset.value); render(); }
-    else if (a === "speak") sayThenListen(currentQuestion().text);
+    else if (a === "speak") sayThenListen(route() === "present" && PRES.warm === "ask" ? t.warmAskP : currentQuestion().text);
     else if (a === "ansStart") startListening();
     else if (a === "ansDone") submitAnswer();
     else if (a === "start") startInterview(el);

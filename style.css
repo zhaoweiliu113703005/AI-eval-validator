@@ -766,3 +766,5 @@ body.on-prep {
 .prep-tipwrap { display: flex; justify-content: center; margin: 0 auto 18px; }
 .prep-tipwrap .prep-tip { margin-top: 0; }
 .prep-row .prep-card { max-width: 520px; }
+/* "Sample report" badge next to the report title (only on #report?sample) */
+.page-title .sample-badge { font-size: 13px; font-weight: 600; vertical-align: middle; margin-left: 8px; background: var(--accent-soft); color: var(--accent); }

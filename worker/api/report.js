@@ -97,6 +97,7 @@ export async function onRequestPost({ request, env }) {
     num(m.rest_hr) !== null && (en ? `resting heart rate ${num(m.rest_hr)} bpm` : `平靜心率 ${num(m.rest_hr)} bpm`),
     num(m.peak_hr) !== null && (en ? `peak heart rate ${num(m.peak_hr)} bpm` : `最高心率 ${num(m.peak_hr)} bpm`),
     num(m.tense_pct) !== null && (en ? `looked tense ${num(m.tense_pct)}% of the time` : `表情緊繃時間 ${num(m.tense_pct)}%`),
+    num(m.music_sec) > 0 && (en ? `heart-rate music played in the background for ${num(m.music_sec)} s` : `背景播放依心率調整的音樂 ${num(m.music_sec)} 秒`),
   ].filter(Boolean);
 
   // presentation mode: the professor grades the Q&A answers; the start of the talk is given as context
