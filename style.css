@@ -1,39 +1,91 @@
-/* Palette (60-30-10): midnight navy base, sand neutrals, violet accent.
-   Violet #7C3AED is used for text and buttons (5.7:1 on white); the brighter #8B5CF6 only for glow/decoration. */
+/* ==========================================================================
+   style.css：「AI 臨場教練」整個網站共用的樣式表
+   --------------------------------------------------------------------------
+   【這個檔案的組織方式】（由上到下）
+     1. 顏色與設計變數（:root）＋ 深色模式覆寫
+     2. 全站基本設定（body 背景、字型、按鈕、焦點框）
+     3. 頂部導覽列（topbar）、頁內標題、按鈕樣式、版面欄位（wrap / row / card / grid）
+     4. 首頁（intro / landing page）：深色大橫幅 hero、浮動預覽卡片、進場與捲動動畫、功能卡片
+     5. 設定頁（setup）：練習模式選擇、履歷與職缺說明輸入框、檢查清單、表單欄位、開始按鈕
+     6. 鏡頭畫面（cam）與面試通話畫面（AI 面試官 + 自己的鏡頭）
+     7. 對話區、提醒卡、放鬆音樂卡、數據指標
+     8. 課堂報告頁（投影片、提問清單）
+     9. 報告頁（總分儀表、統計卡、圖表、表情與心率交叉比對、資料表）
+    10. 準備頁（#prep）：倒數圓環、等候室背景照片、鏡頭與檢查清單排版
+     （檔案後段有幾段是後來追加的覆寫規則，會蓋掉前面同名的設定。）
+
+   【CSS 變數是什麼】
+     像 --bg、--ink 這種以兩個減號開頭的名稱是「CSS 自訂屬性」，也叫 CSS 變數。
+     先在 :root（整份網頁的根元素）定義一次，其他地方用 var(--bg) 取用。
+     好處：要換顏色只要改這裡一處，全站一起改。
+
+   【深色模式怎麼運作】
+     下面的 @media (prefers-color-scheme: dark) 會在「使用者的作業系統設定為深色模式」時生效，
+     它只重新定義同一批變數的值（例如 --bg 從米白色變成深藍色）。
+     因為所有元件都是用 var(--變數) 取色，所以變數一換，整個網站就自動變成深色，
+     不需要為每個元件各寫一套深色樣式。
+   ========================================================================== */
+
+/* 配色原則（60-30-10 法則：60% 主色、30% 輔助色、10% 強調色）：
+   午夜深藍為底、沙色系中性色、紫羅蘭色為強調色。
+   紫色 #7C3AED 用在文字和按鈕（在白底上的對比度是 5.7:1，符合無障礙閱讀標準）；
+   較亮的 #8B5CF6 只用在光暈和裝飾，不用來放文字。 */
+/* :root 是整份網頁的根元素（也就是 html），在這裡定義的變數全站都能用。以下是「淺色模式」的預設值。 */
 :root {
+  /* 頁面底色（米白） */
   --bg: #F5F1EA;
+  /* 卡片表面顏色（白） */
   --surface: #FFFFFF;
+  /* 次一層的表面顏色（例如卡片裡的灰底區塊） */
   --surface-2: #F7F3EC;
+  /* 邊框線顏色 */
   --line: #E2DACC;
+  /* 較淡的分隔線顏色 */
   --line-soft: #ECE6DB;
+  /* 文字顏色：ink 最深（主要文字）、ink-2 次之、ink-3 最淡（說明文字） */
   --ink: #151A2D;
   --ink-2: #464B5F;
   --ink-3: #5C6175;
+  /* 強調色（紫）、淡紫底色、焦點外框用的淡紫光圈 */
   --accent: #7C3AED;
   --accent-soft: #F4EFFE;
   --accent-ring: #E3D8FC;
+  /* 警告色系（橘棕）：文字、進度條、底色、邊框 */
   --warn: #8A4F0C;
   --warn-bar: #C27A1E;
   --warn-bg: #FFF6EA;
   --warn-line: #E9C38D;
+  /* 正常／完成色系（綠）：文字、底色 */
   --ok: #2D5A35;
   --ok-bg: #E3ECE4;
+  /* 鏡頭畫面的背景色（還沒有影像時看到的顏色） */
   --cam: #151A2D;
+  /* 深色按鈕的底色與文字色（深色模式會反過來變成淺底深字） */
   --btn-dark: #151A2D;
   --btn-dark-ink: #FFFFFF;
+  /* 品牌固定色：午夜藍、沙色、亮紫（不隨深淺模式改變） */
   --midnight: #151A2D;
   --sand: #EDE6DA;
   --violet: #8B5CF6;
+  /* 大標題用的字型：依序嘗試，電腦上有哪個就用哪個；中文會落到思源黑體、蘋方或微軟正黑體 */
   --font-display: "Plus Jakarta Sans", Inter, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  /* 頂部導覽列的高度（tb = top bar），首頁大橫幅會用它往上延伸到導覽列後面 */
   --tb-h: 60px;
+  /* 背景光暈的三種顏色（rgba 最後一個數字是透明度，0 全透明、1 不透明） */
   --glow-1: rgba(139, 92, 246, .16);
   --glow-2: rgba(99, 102, 241, .11);
   --glow-3: rgba(196, 181, 253, .22);
+  /* 背景小圓點格紋的顏色 */
   --dot: rgba(21, 26, 45, .07);
+  /* 下拉選單右邊的向下箭頭圖示：直接把 SVG 圖寫成 data URL（網址形式的內嵌圖片），不用另外放圖檔 */
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235C6175' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  /* 動畫的速度曲線：一開始快、結尾慢慢停下（ease-out），讓動作看起來自然、俐落 */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* 告訴瀏覽器這是淺色頁面，讓捲軸、表單元件等內建元件也用淺色外觀 */
   color-scheme: light;
 }
+/* 深色模式：只有在使用者的系統設定為深色時才生效。
+   這裡只覆寫「需要改變的變數」，沒列出的（例如 --midnight、--sand、--violet、--tb-h）沿用上面的值。 */
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0E1220;
@@ -54,6 +106,7 @@
     --ok: #9BCFA4;
     --ok-bg: #1F3023;
     --cam: #0A0D18;
+    /* 深色模式下「深色按鈕」反過來變成淺底深字，才會在深色背景上突顯出來 */
     --btn-dark: #EEF0F6;
     --btn-dark-ink: #0E1220;
     --glow-1: rgba(139, 92, 246, .22);
@@ -61,13 +114,22 @@
     --glow-3: rgba(124, 58, 237, .16);
     --dot: rgba(238, 240, 246, .06);
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A2A8BE' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    /* 讓瀏覽器內建元件（捲軸、輸入框等）也改用深色外觀 */
     color-scheme: dark;
   }
 }
 
+/* ---------- 全站基本設定 ---------- */
+/* box-sizing: border-box：元素的寬高「包含」內距和邊框，算尺寸比較直覺（設 100px 寬就真的是 100px） */
 * { box-sizing: border-box; }
+/* 去掉瀏覽器預設在頁面四周留的空白 */
 html, body { margin: 0; }
-/* app pages (not the landing page): soft violet glows + a faint dot grid, so the page isn't a flat sheet */
+/* 功能頁面（首頁以外的頁面）背景：幾團柔和的紫色光暈 + 淡淡的圓點格紋，讓頁面不會只是一張平板的底色。
+   :not(.on-intro) 代表「body 沒有 on-intro 這個 class 時」，也就是不在首頁時。
+   background 可以疊好幾層，用逗號分隔，寫在前面的疊在上面：
+     - radial-gradient(900px 520px at 6% -10%, ...)：以「左上角外面一點」為中心、大小 900×520 的放射狀漸層光暈
+     - 第 4 層的 radial-gradient + "0 0 / 22px 22px"：畫一個 1px 小圓點，並每 22px 重複一次，形成圓點格紋
+     - 最後一層 var(--bg)：底色 */
 body:not(.on-intro) {
   background:
     radial-gradient(900px 520px at 6% -10%, var(--glow-1), transparent 65%),
@@ -75,28 +137,39 @@ body:not(.on-intro) {
     radial-gradient(820px 520px at 55% 112%, var(--glow-3), transparent 65%),
     radial-gradient(var(--dot) 1px, transparent 1.4px) 0 0 / 22px 22px,
     var(--bg);
+  /* fixed：背景固定在視窗上，捲動頁面時光暈不會跟著跑 */
   background-attachment: fixed;
 }
+/* 全站預設：底色、文字色、字型（中文依序嘗試思源黑體、蘋方、微軟正黑體）、行高 */
 body {
   background: var(--bg);
   color: var(--ink);
   font-family: Inter, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   line-height: 1.6;
+  /* 在 Mac 上讓文字邊緣更平滑、看起來較細緻 */
   -webkit-font-smoothing: antialiased;
 }
+/* 表單元件預設不會繼承外層字型和顏色，這裡強制它們跟著網頁走 */
 button, input, select, textarea { font-family: inherit; color: inherit; }
+/* 連結用強調色 */
 a { color: var(--accent); }
+/* :focus-visible：只有用鍵盤（Tab 鍵）切換焦點時才顯示紫色外框，滑鼠點擊時不顯示；方便鍵盤使用者知道目前在哪 */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 有 hidden 屬性的元素一律隱藏；!important 代表優先權最高，避免被其他 display 設定蓋掉 */
 [hidden] { display: none !important; }
 
-/* top bar */
-/* No bar background: the header sits on the page and lines up with the 1200px content column. */
+/* ---------- 頂部導覽列（top bar） ---------- */
+/* 導覽列沒有背景色：它直接放在頁面上，並和下方內容欄位對齊（最寬 1360px、置中）。
+   display: flex 是「彈性排版」，讓子元素橫向排成一列；space-between 讓品牌在左、按鈕在右。 */
 .topbar {
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
   max-width: 1360px; margin: 0 auto; padding: 20px 28px 0;
 }
+/* 左上角品牌：方形圖示（brand-mark）＋網站名稱（brand-name） */
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); border-radius: 12px; }
 .brand-mark { transition: transform 160ms var(--ease-out); }
+/* (hover: hover) and (pointer: fine)：只在「有滑鼠、能懸停」的裝置上套用；
+   手機觸控沒有真正的懸停，加了反而會卡在放大狀態。滑鼠移上去時圖示放大 6%。 */
 @media (hover: hover) and (pointer: fine) { .brand:hover .brand-mark { transform: scale(1.06); } }
 .brand:hover .brand-name { color: var(--accent); }
 .brand-mark {
@@ -104,14 +177,20 @@ a { color: var(--accent); }
   display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 17px;
 }
 .brand-name { font-weight: 700; font-size: 16px; }
+/* 導覽列右側的按鈕群組 */
 .topbar-right { display: flex; align-items: center; gap: 8px; }
+/* white-space: nowrap：文字不換行，避免按鈕文字被擠成兩行 */
 .brand-name, .home-btn, .seg button { white-space: nowrap; }
+/* 螢幕寬度 460px 以下（小手機）時隱藏網站名稱，只留圖示，騰出空間給右側按鈕 */
 @media (max-width: 460px) { .brand-name { display: none; } }
+/* 「回首頁」按鈕 */
 .home-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 10px;
   background: var(--line-soft); color: var(--ink-2); font-size: 13px; font-weight: 600; text-decoration: none;
 }
 .home-btn:hover { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+/* 分段切換按鈕（seg = segmented control），例如導覽列的語言切換；
+   灰底外框裡放幾個按鈕，被選中的（.on）變成白底、帶一點陰影，看起來像「浮起來」 */
 .seg { display: flex; gap: 4px; padding: 4px; background: var(--line-soft); border-radius: 10px; }
 .seg button {
   height: 32px; min-width: 44px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent;
@@ -119,60 +198,101 @@ a { color: var(--accent); }
 }
 .seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
 
+/* 膠囊形小標籤（pill）：border-radius: 999px 設一個很大的圓角，讓左右兩端變成半圓 */
 .pill { font-size: 13px; padding: 6px 10px; border-radius: 999px; background: var(--surface); color: var(--ink-3); }
 
-/* in-page header (progress / page title on the left, main action on the right) */
+/* ---------- 頁內標題列 ---------- */
+/* 頁面內的標題列：左邊是進度（步驟小標籤）或頁面標題，右邊是主要操作按鈕。
+   flex-wrap: wrap 讓畫面太窄時自動換行，不會擠在一起。 */
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .page-head .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+/* 頁面標題字級：clamp(最小, 理想, 最大)。3vw 是視窗寬度的 3%，會隨螢幕縮放，但不小於 22px、不大於 28px */
 .page-title { font-size: clamp(22px, 3vw, 28px); font-weight: 900; line-height: 1.3; }
 .report .page-head { margin-bottom: 0; }
+/* 面試步驟小標籤的狀態：done = 已完成（綠色）、now = 目前這一步（深色、粗體） */
 .pill.done { background: var(--ok-bg); color: var(--ok); }
 .pill.now { background: var(--btn-dark); color: var(--btn-dark-ink); font-weight: 600; }
 
-/* buttons */
+/* ---------- 按鈕 ---------- */
+/* 基本按鈕 .btn：最小高度 44px（手指好點的大小）、圓角、白底細框。
+   transition 讓按壓縮放、背景色、邊框色、文字色的變化有短短的過渡動畫，不會瞬間跳變。 */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 0 18px; border-radius: 10px; font-size: 15px; font-weight: 600;
   cursor: pointer; text-decoration: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
   transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
+/* 按下去的瞬間（:active）縮小到 97%，給使用者「有按到」的手感回饋 */
 .btn:active { transform: scale(0.97); }
+/* 按鈕變化款：
+   dark = 深色按鈕；primary = 紫色主要按鈕（滑鼠移上去變深紫）；big = 大尺寸、滿版寬度；
+   warn = 警告色按鈕；small = 小尺寸按鈕 */
 .btn.dark { background: var(--btn-dark); color: var(--btn-dark-ink); border-color: var(--btn-dark); }
 .btn.primary { background: #7C3AED; color: #fff; border-color: #7C3AED; }
 .btn.primary:hover { background: #6D28D9; border-color: #6D28D9; }
 .btn.big { min-height: 52px; font-size: 16px; font-weight: 700; border-radius: 12px; width: 100%; }
 .btn.warn { background: var(--warn); color: var(--surface); border-color: var(--warn); }
 .btn.small { min-height: 38px; font-size: 14px; padding: 0 14px; }
+/* 錄影中的紅色小圓點；flex: none 代表在彈性排版中不被拉伸或壓縮 */
 .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #FF6B5E; flex: none; }
 
-/* layout */
+/* ---------- 版面配置 ---------- */
+/* .wrap：每一頁的主要內容容器，最寬 1360px，margin: 0 auto 讓它水平置中 */
 .wrap { max-width: 1360px; margin: 0 auto; padding: 32px 28px 56px; }
+/* .row：主欄 + 側欄的兩欄排版；放不下時自動換行，變成上下排列 */
 .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+/* 主欄：flex: 999 1 560px 意思是「基本寬度 560px，多出的空間幾乎全部分給主欄（權重 999）」。
+   min-width: 0 讓內容很長時可以縮小，不會把版面撐破。 */
 .col-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+/* 側欄：基本寬度 300px，權重只有 1，所以只拿很少的多餘空間 */
 .col-side { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+/* 卡片：白底、細框、圓角的區塊，是全站最常用的容器 */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+/* .stack：子元素由上到下直向排列，彼此間隔 14px */
 .stack { display: flex; flex-direction: column; gap: 14px; }
+/* 格線排版（grid）：grid-template-columns 決定要分幾欄。
+   repeat(2, minmax(0, 1fr)) = 兩欄等寬；1fr 是「分配剩餘空間的一份」，
+   minmax(0, ...) 讓欄位可以縮到比內容還窄，避免長文字把欄位撐寬。grid4 則是四欄等寬。 */
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+/* 螢幕寬度 720px 以下（手機、小平板）：四欄改成兩欄，並縮小頁面四周留白 */
 @media (max-width: 720px) {
   .grid2, .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wrap { padding: 20px 16px 40px; }
   .topbar { padding: 16px 16px 0; }
 }
+/* 寬度 460px 以下（小手機）：兩欄再改成一欄 */
 @media (max-width: 460px) { .grid2 { grid-template-columns: 1fr; } }
+/* 去掉標題預設的上下外距，間距統一由外層的 gap 控制 */
 h1, h2, h3 { margin: 0; }
+/* 常用文字樣式：區塊小標題（sec-title）、淡色小字（muted）、說明文字（note） */
 .sec-title { font-size: 15px; font-weight: 700; color: var(--ink-2); }
 .muted { color: var(--ink-3); font-size: 13px; }
 .note { font-size: 13px; color: var(--ink-3); line-height: 1.6; margin: 0; }
 
-/* intro (landing page): dark hero that runs behind the top bar; it stays dark in light and dark mode */
+/* ==========================================================================
+   首頁（intro / landing page）
+   ========================================================================== */
+/* 首頁：一大塊深色的主視覺橫幅（hero），會延伸到頂部導覽列的後面；
+   不論淺色或深色模式，這塊都固定是深色。 */
+/* 導覽列設 position: relative + z-index: 2，讓它疊在橫幅「上面」，不會被橫幅蓋住 */
 .topbar { position: relative; z-index: 2; }
+/* 在首頁時（body 有 on-intro）把導覽列的品牌與切換按鈕改成沙色系，才能在深色橫幅上看清楚 */
 body.on-intro .brand, body.on-intro .brand:hover .brand-name { color: var(--sand); }
 body.on-intro .brand-mark { background: var(--sand); color: var(--midnight); }
 body.on-intro .seg { background: rgba(237, 230, 218, .1); }
 body.on-intro .seg button { color: rgba(237, 230, 218, .75); }
 body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); }
 
+/* .hx：首頁主視覺橫幅（hx = hero）。
+   - isolation: isolate：建立獨立的「圖層堆疊」，讓下面星點裝飾的 z-index: -1 只會排在橫幅內容後面，
+     不會跑到整個頁面後面消失。
+   - overflow: hidden：超出橫幅範圍的東西（例如浮動卡片的下半部）會被切掉。
+   - min-height: 100vh 再寫一次 100svh：vh 是視窗高度；svh 是「手機網址列展開時的小視窗高度」，
+     支援 svh 的瀏覽器會用後面那行，不支援的就沿用 100vh（舊瀏覽器的備案寫法）。
+   - margin-top 設成負的導覽列高度：讓橫幅往上延伸到導覽列後面；
+     padding-top 再把導覽列高度加回來，內容才不會被導覽列擋住。
+   - background 疊了兩團紫色/藍色放射漸層光暈，最底下是午夜藍。 */
 .hx {
   position: relative; isolation: isolate; overflow: hidden;
   display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh;
@@ -183,7 +303,12 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
     radial-gradient(45% 35% at 88% 6%, rgba(99, 102, 241, .16), transparent 70%),
     var(--midnight);
 }
-/* star dust */
+/* 星塵裝飾：用 ::before 偽元素（不用寫在 HTML 裡、由 CSS 產生的額外圖層）鋪滿整個橫幅。
+   - inset: 0 等於 top/right/bottom/left 都是 0，也就是鋪滿父元素。
+   - z-index: -1 放在橫幅內容後面；pointer-events: none 讓滑鼠點擊穿透它。
+   - 兩層不同大小（37px、23px）的圓點格紋錯開疊在一起，看起來像隨機散布的星星。
+   - mask-image：用由上到下漸漸透明的遮罩，讓星星在上方清楚、往下慢慢淡出。
+     -webkit- 開頭那行是給 Safari 等舊瀏覽器用的相容寫法。 */
 .hx::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background-image: radial-gradient(rgba(237, 230, 218, .55) 1px, transparent 1.6px), radial-gradient(rgba(237, 230, 218, .3) 1px, transparent 1.6px);
@@ -191,45 +316,69 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
   -webkit-mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, .5) 55%, transparent 85%);
   mask-image: linear-gradient(to bottom, #000, rgba(0, 0, 0, .5) 55%, transparent 85%);
 }
+/* 橫幅中間的文字區塊；margin: auto 在直向彈性排版裡會讓它上下置中 */
 .hx-inner {
   width: 100%; max-width: 1100px; margin: auto; display: flex; flex-direction: column; align-items: center; gap: clamp(14px, 2.8vh, 28px); }
+/* 標題上方的一排小重點文字（kicker）；list-style: none 去掉清單前面的圓點 */
 .hx-kick { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 30px; font-size: 15px; color: rgba(237, 230, 218, .72); }
+/* 首頁大標題：
+   - 字級 clamp(40px, min(7.2vw, 11vh), 108px)：取「視窗寬 7.2%」和「視窗高 11%」較小的那個，
+     再限制在 40～108px 之間；這樣在寬螢幕或矮螢幕都不會大到塞不下。
+   - letter-spacing 負值讓字距稍微收緊，大字看起來更紮實。
+   - text-wrap: balance：讓多行標題每行長度盡量平均，不會最後一行只剩一兩個字。 */
 .hx-title {
   font-family: var(--font-display); font-weight: 800; font-size: clamp(40px, min(7.2vw, 11vh), 108px);
   line-height: 1.1; letter-spacing: -0.025em; color: var(--sand); text-wrap: balance;
 }
+/* 標題裡每個 span 各佔一行 */
 .hx-title > span { display: block; }
+/* 標題前面的紫色發光小圓點圖示。單位 em 代表「目前字體大小的倍數」，
+   所以圓點會跟著標題字級一起縮放。box-shadow 做出紫色光暈。 */
 .hx-spark {
   display: inline-flex; align-items: center; justify-content: center; vertical-align: .08em;
   width: .62em; height: .62em; margin-right: .22em; border-radius: 50%;
   background: var(--violet); color: #fff; box-shadow: 0 0 24px rgba(139, 92, 246, .7);
 }
 .hx-spark svg { width: .38em; height: .38em; }
-/* Chinese: break lines only at punctuation, never inside a word */
+/* 中文換行：只在標點或空白處換行，不會把一個詞從中間切斷（word-break: keep-all）；
+   但若一整段沒有任何可斷點、真的放不下時，才允許在任何地方斷行（overflow-wrap: anywhere），避免文字超出畫面。 */
 .hx-title, .hx-sub { word-break: keep-all; overflow-wrap: anywhere; }
+/* 標題下方的副標說明文字 */
 .hx-sub { margin: 0; max-width: 760px; font-size: clamp(15px, min(1.4vw, 2.3vh), 20px); line-height: 1.75; color: rgba(237, 230, 218, .74); }
+/* 橫幅上的行動按鈕區（例如「開始練習」）：膠囊形大按鈕，主要按鈕下方有紫色投影 */
 .hx-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 8px; }
 .hx-acts .btn { min-height: clamp(48px, 6.4vh, 58px); padding: 0 38px; border-radius: 999px; font-size: clamp(16px, 2vh, 18px); font-weight: 700; }
 .hx-acts .btn.primary { box-shadow: 0 10px 30px rgba(124, 58, 237, .5); }
+/* 「玻璃」按鈕：半透明的沙色底和邊框，放在深色背景上像一片毛玻璃 */
 .btn.glass { background: rgba(237, 230, 218, .08); border-color: rgba(237, 230, 218, .28); color: var(--sand); }
 .btn.glass:hover { background: rgba(237, 230, 218, .16); }
 
-/* floating preview cards (their bottoms are cut off by the hero edge on purpose) */
+/* 浮動預覽卡片（展示報告長什麼樣子）：三張卡片並排，卡片下半部「故意」被橫幅底邊切掉，
+   營造卡片從下面冒出來的感覺。
+   - grid-template-columns: 1fr 1.05fr 1fr：三欄，中間那張稍微寬一點。
+   - align-items: end：三張卡片底部對齊。
+   - margin-bottom: -28px：讓卡片往下超出一點，被 .hx 的 overflow: hidden 切掉。
+   （注意：這條規則裡 gap 寫了兩次，後面的 24px 會蓋掉前面的 20px。） */
 .hx-cards {
   display: grid; grid-template-columns: 1fr 1.05fr 1fr; gap: 20px; align-items: end;
   width: 100%; max-width: 1120px; margin: 0 auto -28px; padding-top: clamp(20px, 4.5vh, 48px); text-align: left; gap: 24px;
 }
+/* 每張預覽卡片（hc = hero card）的共同外觀：米白底、大圓角、深色陰影；下方內距 60px 是預留給被切掉的部分 */
 .hc {
   border-radius: 20px; padding: 18px 18px 60px; background: #F8F4ED; color: var(--midnight);
   box-shadow: 0 24px 60px rgba(4, 6, 18, .5);
 }
-/* resting pose; the scroll motion below moves these with translate/rotate/scale,
-   while the load entrance uses transform/opacity, so the two never fight */
+/* 左右兩張卡片的靜止姿勢：稍微往下 6px，並各自往外傾斜 2 度。
+   這裡用的是獨立的 translate / rotate / scale 屬性（不是 transform）：
+   下面「捲動時的動畫」也改這幾個屬性，而「載入時的進場動畫」用的是 transform 和 opacity，
+   兩組動畫改的是不同屬性，所以同時進行也不會互相打架、互相覆蓋。 */
 .hc-bars { translate: 0 6px; rotate: -2deg; }
 .hc-curve { translate: 0 6px; rotate: 2deg; }
 
-/* Load entrance, one sequence: kicker, title, text, buttons, then the score card leads the cards.
-   Gaps are 40-60 ms and uneven so it reads as one motion. */
+/* 頁面載入時的進場動畫，依序出現：小重點 → 標題 → 副標 → 按鈕，接著分數卡帶頭、其他卡片跟上。
+   每個元素之間只差 40～60 毫秒，而且間隔刻意不平均，看起來像一整個連貫的動作，而不是一個一個蹦出來。
+   animation 的 both：動畫開始前就先套用第一格（透明），結束後停在最後一格，避免閃一下。
+   animation-delay：延遲多久才開始播放。 */
 .hx-kick, .hx-title, .hx-sub, .hx-acts { animation: hx-text-in 500ms var(--ease-out) both; }
 .hx-title { animation-delay: 50ms; }
 .hx-sub { animation-delay: 110ms; }
@@ -238,35 +387,54 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .hc-score { animation-delay: 220ms; }
 .hc-bars { animation-delay: 280ms; }
 .hc-curve { animation-delay: 330ms; }
+/* @keyframes 定義動畫的關鍵影格。只寫 from（起點）時，終點自動是元素原本的樣子：
+   文字從「透明、往下 12px」淡入上移到原位；卡片則從往下 40px 的位置升上來。 */
 @keyframes hx-text-in { from { opacity: 0; transform: translateY(12px); } }
 @keyframes hx-card-in { from { opacity: 0; transform: translateY(40px); } }
 
-/* Scroll-linked motion over the first 60% of the screen: the text drifts up and fades,
-   the score card rises, the side cards spread and tilt 3 degrees more.
-   Native scroll timelines run off the main thread; app.js covers browsers without them. */
+/* 跟著捲動播放的動畫（捲動頁面前 60% 個螢幕高度的期間）：
+   文字往上飄並淡出、分數卡往上升並放大一點、左右卡片往兩旁散開並再多傾斜 3 度。
+   - @supports (...)：只有瀏覽器支援 animation-timeline 這個新功能時，裡面的規則才生效。
+   - animation-timeline: scroll(root)：動畫進度不再依時間，而是依「整頁捲動了多少」。
+   - animation-range: 0 60vh：從捲動 0 到捲動 60% 視窗高度，剛好播完整段動畫。
+   - 卡片同時有兩個動畫（用逗號分隔）：第一個是進場（時間軸 auto = 依時間），
+     第二個是捲動動畫（時間軸 scroll(root)）；後面兩個屬性也用逗號一一對應。
+   瀏覽器原生的捲動時間軸在主執行緒以外執行，比較順暢；
+   不支援的瀏覽器則由 app.js 用 JavaScript 補上同樣效果。 */
 @supports (animation-timeline: scroll()) {
   .hx-inner { animation: hx-text-out linear both; animation-timeline: scroll(root); animation-range: 0 60vh; }
   .hc-score { animation: hx-card-in 700ms var(--ease-out) 220ms both, hc-rise linear both; animation-timeline: auto, scroll(root); animation-range: normal, 0 60vh; }
   .hc-bars { animation: hx-card-in 700ms var(--ease-out) 280ms both, hc-spread-l linear both; animation-timeline: auto, scroll(root); animation-range: normal, 0 60vh; }
   .hc-curve { animation: hx-card-in 700ms var(--ease-out) 330ms both, hc-spread-r linear both; animation-timeline: auto, scroll(root); animation-range: normal, 0 60vh; }
 }
+/* 捲動動畫的關鍵影格：
+   hx-text-out = 文字上移 70px 並淡出；hc-rise = 分數卡上移 70px 並放大到 1.06 倍；
+   hc-spread-l / hc-spread-r = 左右卡片分別往左上、右上移動，傾斜角從 2 度變成 5 度。 */
 @keyframes hx-text-out { from { translate: 0 0; opacity: 1; } to { translate: 0 -70px; opacity: 0; } }
 @keyframes hc-rise { from { translate: 0 0; scale: 1; } to { translate: 0 -70px; scale: 1.06; } }
 @keyframes hc-spread-l { from { translate: 0 6px; rotate: -2deg; } to { translate: -60px -34px; rotate: -5deg; } }
 @keyframes hc-spread-r { from { translate: 0 6px; rotate: 2deg; } to { translate: 60px -34px; rotate: 5deg; } }
+/* 預覽卡片內部：卡片標頭（小圖示 + 標題 + 右側小字資訊；margin-left: auto 把資訊推到最右邊） */
 .hc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; }
 .hc-ic { width: 22px; height: 22px; border-radius: 7px; background: #7C3AED; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; flex: none; }
 .hc-meta { margin-left: auto; font-size: 12px; color: #5C6175; }
+/* 長條圖卡片的每一列：三欄格線 = 項目名稱（6.8em 寬）、長條（佔剩餘空間）、分數（2em 寬）。
+   tabular-nums：讓數字每個字寬度一樣，上下列的數字才會對齊。
+   長條本身用 <i> 標籤畫：外層灰色是底軌，裡層 <i> 是紫色的填滿部分（寬度由 HTML 設定）。 */
 .hc-row { display: grid; grid-template-columns: 6.8em 1fr 2em; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; color: #464B5F; padding: 3px 0; }
 .hc-row > span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--midnight); font-weight: 600; }
 .hc-row > i { height: 6px; border-radius: 3px; background: #E6DED0; overflow: hidden; }
 .hc-row > i > i { display: block; height: 100%; border-radius: 3px; background: #7C3AED; }
+/* 中間的總分卡：紫色漸層底、白字；box-shadow 的 inset 是畫在卡片「內側」的 1px 白色細框 */
 .hc-score {
   text-align: center; color: #fff; padding-top: 16px;
   background: linear-gradient(165deg, #8B5CF6, #6D28D9 70%);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .12) inset, 0 24px 60px rgba(76, 29, 149, .6);
 }
 .hc-score b { font-size: 13px; font-weight: 600; opacity: .9; }
+/* 總分卡裡的半圓形儀表（SVG 圖）：hg-off 是淡白色底軌、hg-on 是白色的分數弧線；
+   stroke 是 SVG 線條顏色，stroke-linecap: round 讓線條兩端是圓頭。
+   分數數字 .hc-n 用 position: absolute 疊在儀表下方中間。 */
 .hc-gauge { position: relative; width: 170px; margin: 8px auto 2px; }
 .hc-gauge svg { display: block; width: 100%; height: auto; }
 .hg-off, .hg-on { fill: none; stroke-width: 10; stroke-linecap: round; }
@@ -274,11 +442,14 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .hg-on { stroke: #fff; }
 .hc-n { position: absolute; left: 0; right: 0; bottom: -4px; font-family: var(--font-display); font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
 .hc-cap { display: block; margin-top: 10px; font-size: 12px; opacity: .85; }
+/* 右側曲線卡片（例如心率變化）：hc-area 是曲線下方的淡紫色填色面積，hc-line 是紫色曲線本身。
+   vector-effect: non-scaling-stroke：SVG 被拉伸縮放時，線條粗細保持不變。 */
 .hc-curve svg { display: block; width: 100%; height: 96px; overflow: visible; }
 .hc-area { fill: #7C3AED; fill-opacity: .12; }
 .hc-line { fill: none; stroke: #7C3AED; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 
-/* short windows (small laptops): tighten so the cards still fit in the first screen */
+/* 高度較矮的視窗（例如小筆電，高度 720px 以下、寬度大於 720px）：
+   隱藏小重點、縮小標題與間距，讓預覽卡片仍然能出現在第一個畫面裡。 */
 @media (max-height: 720px) and (min-width: 721px) {
   .hx-kick { display: none; }
   .hx-title { font-size: clamp(40px, min(7.2vw, 10vh), 108px); }
@@ -287,6 +458,8 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
   .hx-cards { padding-top: 14px; }
   .hc { padding-top: 14px; }
 }
+/* 手機寬度（720px 以下）的首頁調整：導覽列高度變 56px、橫幅內距與圓角縮小、
+   按鈕縮小、預覽卡片改成兩欄並隱藏曲線卡片 */
 @media (max-width: 720px) {
   :root { --tb-h: 56px; }
   .hx { padding: calc(var(--tb-h) + 36px) 16px 0; border-radius: 0 0 24px 24px; }
@@ -296,21 +469,30 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
   .hc-curve { display: none; }
 
 }
+/* 很窄的手機（480px 以下）：只剩一欄，只顯示分數卡（長條圖卡也隱藏） */
 @media (max-width: 480px) {
   .hx-cards { grid-template-columns: 1fr; max-width: 300px; }
   .hc-bars { display: none; }
 }
 
-/* feature cards: 01 02 on the left, 03 04 on the right; they slide in from their side when scrolled into view */
+/* 功能介紹卡片：01、02 在左欄，03、04 在右欄；捲動到畫面內時，各自從所在的那一側滑進來。
+   overflow-x: clip：把滑入前還在畫面外的部分直接裁掉，避免頁面出現橫向捲軸
+   （clip 和 hidden 不同，它不會產生捲動容器）。 */
 .intro-feats { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 24px; overflow-x: clip; }
 .feat-col { display: flex; flex-direction: column; gap: 20px; }
 .intro-feats .card { display: flex; flex-direction: column; gap: 8px; border-radius: 20px; padding: 26px 28px; }
 .intro-feats b { font-size: 19px; }
 .intro-feats .note { font-size: 15px; color: var(--ink-2); }
+/* 功能卡片左上的圖示方塊 */
 .feat-ic { width: 46px; height: 46px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; margin-bottom: 6px; }
+/* 橫跨整列的寬卡片：grid-column: 1 / -1 代表從第一條格線一路跨到最後一條格線 */
 .feat-wide { grid-column: 1 / -1; }
+/* 手機上功能卡片改成單欄 */
 @media (max-width: 720px) { .intro-feats { grid-template-columns: 1fr; gap: 14px; } .feat-col { gap: 14px; } }
 
+/* 捲動顯現效果（reveal）：元素一開始是透明的，並依 class 往左／右／下偏移一點；
+   當 app.js 偵測到它進入畫面、加上 .in 之後，就淡入並滑回原位。
+   later、from-bottom 會稍微延後開始，形成一前一後的層次感。 */
 .reveal { opacity: 0; transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out); }
 .reveal.from-left { transform: translateX(-32px); }
 .reveal.from-right { transform: translateX(32px); }
@@ -318,39 +500,57 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .reveal.later { transition-delay: 60ms; }
 .reveal.in { opacity: 1; transform: none; }
 
-/* Reduced motion: keep the fades (they show what appeared), drop all movement */
+/* 減少動態效果：使用者在系統設定中開啟「減少動態」（prefers-reduced-motion，常見於容易暈眩的人）時，
+   保留淡入淡出（因為它能提示「有新東西出現了」），但拿掉所有位移和縮放的移動效果。 */
 @media (prefers-reduced-motion: reduce) {
   .reveal { transform: none !important; transition: opacity 200ms ease; }
   .hx-kick, .hx-title, .hx-sub, .hx-acts, .hc { animation: hx-fade 300ms ease both !important; }
   .hx-inner { animation: none !important; }
   .btn:active { transform: none; }
 }
+/* 只淡入、不移動的簡化版進場動畫（給減少動態模式用） */
 @keyframes hx-fade { from { opacity: 0; } }
 
-/* setup: one-screen overview (mode buttons + form card on the left, summary card on the right) */
+/* ==========================================================================
+   設定頁（setup）
+   ========================================================================== */
+/* 設定頁：一個畫面看完全部設定（左邊是練習模式按鈕 + 表單卡片，右邊是摘要卡片） */
+/* .sr-only（sr = screen reader 螢幕閱讀器）：畫面上看不到，但視障者用的螢幕閱讀器仍然會唸出來。
+   做法是把元素縮成 1×1 像素、裁掉內容；不能用 display: none，否則螢幕閱讀器也讀不到。 */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-/* the setup page fills the window: the cards stretch, the text boxes grow, the start button sits at the bottom */
+/* 設定頁撐滿整個視窗高度：卡片會拉長、文字框跟著長高、開始按鈕固定在卡片底部。
+   min-height = 視窗高度減掉導覽列高度（calc() 可以在 CSS 裡做加減乘除）；
+   第二行 100svh 是給支援的瀏覽器（手機）用的更精準高度。 */
 .wrap.setup {
   min-height: calc(100vh - var(--tb-h)); min-height: calc(100svh - var(--tb-h));
   display: flex; flex-direction: column; padding-top: 16px; padding-bottom: 16px;
 }
+/* flex: 1：設定頁的兩欄格線區塊吃掉剩下的所有高度 */
 .setup .setup-grid { flex: 1; }
 .setup .demo-flag { margin-top: 14px; }
+/* 視窗較矮的桌機（高度 760px 以下、寬度 901px 以上）：縮小標題和文字框高度，讓整頁塞得進一個畫面 */
 @media (max-height: 760px) and (min-width: 901px) {
   .setup .setup-title { font-size: 32px; }
   .setup .setup-lede { margin-top: 4px; font-size: 15px; }
   .field .doc .compose textarea, .doc .compose textarea { min-height: 120px; }
 }
+/* 設定頁標題區：大標題 + 引言（lede，標題下面的一句說明） */
 .setup-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .setup-title { font-family: var(--font-display); font-size: clamp(30px, 3.4vw, 44px); font-weight: 900; line-height: 1.15; letter-spacing: -0.02em; }
 .setup-lede { margin: 8px 0 0; font-size: 16px; color: var(--ink-2); }
+/* 設定頁的兩欄格線：左欄（表單）佔 1.75 份、右欄（摘要）佔 1 份但至少 300px 寬；
+   align-items: stretch 讓兩欄一樣高。 */
 .setup-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); gap: 20px; align-items: stretch; }
+/* 左邊的表單卡片和右邊的摘要卡片：內容直向排列 */
 .setup-main, .setup-side { display: flex; flex-direction: column; gap: 18px; padding: 24px; border-radius: 20px; }
+/* 左欄外層：上面是模式按鈕，下面是表單卡片（表單卡片 flex: 1 撐滿剩餘高度） */
 .setup-left { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .setup-left .setup-main { flex: 1; }
 
-/* practice mode: two big choices; the selected one is solid violet so it can't be missed */
+/* 練習模式選擇：兩個大按鈕（模擬面試 / 課堂報告）並排；被選中的那個整塊變成實心紫色，一眼就看得出來 */
 .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* 單一模式按鈕：右側內距留 44px 給打勾圓圈。
+   touch-action: manipulation：手機上點擊時不等待「雙擊放大」的判斷，點下去反應更快。 */
 .mode-tab {
   position: relative; display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 14px 44px 14px 16px;
   border-radius: 18px; border: 2px solid var(--line); background: var(--surface); color: var(--ink);
@@ -358,9 +558,16 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 160ms var(--ease-out);
 }
 .mode-tab:active { transform: scale(0.98); }
+/* 滑鼠移到「未選中」的按鈕上時，邊框變成帶紫色的顏色。
+   color-mix(in oklab, A 45%, B)：把顏色 A（強調紫）和 B（邊框色）按 45% : 55% 混合出新顏色；
+   oklab 是一種混色方式，混出來的顏色在人眼看來比較自然。用變數混色，深色模式也會自動跟著變。 */
 @media (hover: hover) and (pointer: fine) { .mode-tab:not(.on):hover { border-color: color-mix(in oklab, var(--accent) 45%, var(--line)); } }
+/* 鍵盤聚焦時，用 4px 的淡紫色光圈（box-shadow 不模糊、只擴張）代替預設外框 */
 .mode-tab:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--accent-ring); }
+/* 被選中（.on）的模式按鈕：實心紫底、白字、紫色投影 */
 .mode-tab.on { background: #7C3AED; border-color: #7C3AED; color: #fff; box-shadow: 0 10px 26px rgba(124, 58, 237, .32); }
+/* 模式按鈕裡的元件：mt-ic 圖示方塊、mt-txt 文字（b 粗體標題 + small 小字說明）；
+   選中時圖示底色變半透明白、說明文字變淡白色 */
 .mt-ic {
   width: 46px; height: 46px; border-radius: 14px; flex: none; display: flex; align-items: center; justify-content: center;
   background: var(--accent-soft); color: var(--accent); transition: background-color 180ms ease, color 180ms ease;
@@ -370,16 +577,22 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .mt-txt b { font-size: 17px; font-weight: 800; }
 .mt-txt small { font-size: 13px; color: var(--ink-3); line-height: 1.4; }
 .mode-tab.on .mt-txt small { color: rgba(255, 255, 255, .82); }
+/* 按鈕右側的打勾圓圈：position: absolute 釘在按鈕右邊，
+   top: 50% 再加 translate: 0 -50%（往上移自己高度的一半），就能剛好垂直置中。 */
 .mt-check {
   position: absolute; right: 16px; top: 50%; translate: 0 -50%; width: 22px; height: 22px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; border: 2px solid var(--line); color: #7C3AED;
 }
+/* 未選中時勾勾隱藏（透明、縮小）；選中時圓圈變白，勾勾放大淡入。
+   @starting-style：定義元素「剛套用這組樣式時」的起始狀態，讓勾勾從透明縮小的樣子過渡到正常，
+   這樣一切換到選中就會有彈出的動畫。 */
 .mt-check svg { opacity: 0; transform: scale(0.6); }
 .mode-tab.on .mt-check { background: #fff; border-color: #fff; }
 .mode-tab.on .mt-check svg {
   opacity: 1; transform: scale(1); transition: opacity 150ms ease, transform 220ms var(--ease-out);
   @starting-style { opacity: 0; transform: scale(0.6); }
 }
+/* 很窄的手機：模式按鈕隱藏說明小字和打勾圓圈，並縮小尺寸 */
 @media (max-width: 480px) {
   .mt-txt small, .mt-check { display: none; }
   .mode-tab { min-height: 60px; padding: 10px 12px; gap: 10px; }
@@ -387,23 +600,32 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
   .mt-txt b { font-size: 16px; white-space: nowrap; }
 }
 
-/* resume + job description side by side, both always visible */
+/* 履歷和職缺說明兩個輸入框並排，兩個都一直顯示（不用切換分頁）。
+   flex: 1 撐滿表單卡片的剩餘高度；寬度 640px 以下改成上下排列。 */
 .docs { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0; }
 @media (max-width: 640px) { .docs { grid-template-columns: 1fr; } }
+/* 單一文件輸入區（.doc）：輸入框外框 .compose 撐滿高度，裡面的 textarea 跟著長高；
+   resize: none 關掉右下角的拖曳調整大小 */
 .doc { min-width: 0; }
 .doc .compose { flex: 1; display: flex; flex-direction: column; }
 .field .doc .compose textarea, .doc .compose textarea { flex: 1; min-height: 170px; resize: none; }
 .doc .compose-bar { padding: 6px 8px 6px 8px; }
+/* 上傳列：不換行；個別的上傳說明小字隱藏（只保留錯誤訊息），改在兩個框下方放一則共用說明 */
 .doc .upl { flex-wrap: nowrap; min-width: 0; }
-.doc .upl .muted:not(.err) { display: none; }   /* one shared note below both boxes instead */
+.doc .upl .muted:not(.err) { display: none; }   /* 改成在兩個輸入框下方放一則共用的說明 */
 .doc .upl .muted.err { font-size: 12px; }
 .doc .file-chip { min-width: 0; }
 .doc .file-chip .fname { max-width: 100%; }
+/* 兩個輸入框下方的共用說明；負的上外距讓它貼近輸入框 */
 .doc-note { margin-top: -6px; font-weight: 400; }
+/* 右側摘要卡片的開始按鈕：margin-top: auto 在直向彈性排版中會把它推到卡片最底部；
+   如果它緊接在檢查清單（.ready）後面，就不再額外推開 */
 .setup-side .start-btn { margin-top: auto; }
 .setup-side .ready + .start-btn { margin-top: 0; }
 
-/* checklist: fills the summary card and shows what is still missing before starting */
+/* 準備檢查清單：放在摘要卡片裡，列出開始前還缺哪些東西。
+   每一項（ready-item）左邊是圓形狀態圖示，右邊（margin-left: auto）是狀態小字：
+     ok = 已完成（綠色實心圓 + 勾）、todo = 還沒完成（橘色邊框）、info = 僅供參考（虛線圓框） */
 .ready { margin-top: auto; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-soft); }
 .ready-h { display: block; font-size: 13px; font-weight: 700; color: var(--ink-3); margin-bottom: 8px; }
 .ready ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -418,10 +640,12 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .ready-item.info { color: var(--ink-2); font-size: 13px; }
 .ready-item.info .ready-ic { border-style: dashed; }
 
+/* 精簡版隱私說明；cursor: help 讓滑鼠游標變成問號，提示可以停留查看更多說明 */
 .privacy-short { padding: 10px 12px; align-items: center; font-weight: 600; cursor: help; }
+/* 寬度 900px 以下：設定頁兩欄改成單欄（摘要卡片移到表單下方） */
 @media (max-width: 900px) { .setup-grid { grid-template-columns: 1fr; } }
 
-/* analysis items as compact chips */
+/* 分析項目（例如心率、表情、語音）用小巧的標籤（chip）呈現；在摘要卡片裡排成兩欄格線 */
 .chips.sensor-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sensor-chips .sensor-chip { justify-content: flex-start; padding: 8px 12px; border-radius: 12px; }
 .sensor-chip {
@@ -429,55 +653,77 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
   background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 600;
 }
 
-/* fields: 16px text so phones don't zoom in on focus; one focus ring style for everything */
+/* 表單欄位：輸入文字用 16px，因為 iPhone 在輸入框字小於 16px 時，點進去會自動放大頁面，很干擾；
+   所有輸入元件統一使用同一種聚焦光圈樣式。 */
+/* .field：一組「標籤文字 + 輸入元件」，直向排列 */
 .field { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 600; }
 .field-hint { font-weight: 400; }
+/* 輸入框、下拉選單、多行文字框的共同外觀：最小高度 48px、圓角、細框 */
 .field input, .field select, .field textarea {
   min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px;
   font-size: 16px; font-weight: 400; background: var(--surface); color: var(--ink);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
+/* 下拉選單：appearance: none 拿掉瀏覽器內建的外觀（每個瀏覽器長得不一樣），
+   改用背景圖片 var(--chevron) 自己畫向下箭頭，放在右邊 14px、垂直置中的位置 */
 .field select {
   appearance: none; -webkit-appearance: none; padding-right: 42px; cursor: pointer;
   background-image: var(--chevron); background-repeat: no-repeat; background-position: right 14px center; background-size: 16px;
 }
+/* 多行文字框只允許上下拉長，不允許左右拉寬 */
 .field textarea { resize: vertical; line-height: 1.6; }
+/* 滑鼠移上去時，邊框稍微變深（把淡文字色和邊框色 55% : 45% 混合） */
 @media (hover: hover) and (pointer: fine) {
   .field input:hover, .field select:hover { border-color: color-mix(in oklab, var(--ink-3) 55%, var(--line)); }
 }
+/* 聚焦時：紫色邊框 + 4px 淡紫光圈。:is(a, b, c) 是簡寫，等於分別對 input、select、textarea 各寫一次 */
 .field :is(input, select, textarea):focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-ring); }
 
-/* text box + upload bar in one frame */
+/* 文字框 + 下方上傳列，包在同一個外框裡（看起來像一個整體元件）。
+   overflow: hidden 讓內部元件不會超出圓角。 */
 .compose {
   border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden;
   transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
+/* :focus-within：只要「裡面任何一個元素」正在被聚焦（例如游標在文字框裡），整個外框就亮起紫色光圈 */
 .compose:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-ring); }
+/* :has(...)：「如果裡面有符合條件的元素」就套用。這裡是：文字框正在被拖曳檔案經過（有 dragging class）時，
+   外框變成紫色虛線、淡紫底，提示使用者可以把檔案放下來 */
 .compose:has(textarea.dragging) { border-color: var(--accent); border-style: dashed; background: var(--accent-soft); }
+/* 外框裡的文字框本身不要邊框、圓角、光圈和背景（這些都交給外框 .compose 處理），避免框中有框 */
 .field .compose textarea, .field .compose textarea:focus-visible, .field .compose textarea.dragging {
   border: 0; border-radius: 0; box-shadow: none; background: transparent; min-height: 132px; width: 100%; display: block;
 }
+/* 文字框下方的工具列：左邊上傳按鈕／檔案，右邊字數統計；上方一條分隔線 */
 .compose-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 8px 10px 8px 12px; border-top: 1px solid var(--line-soft); background: var(--surface-2);
 }
+/* 字數統計（數字等寬，跳動時不會左右晃）；upl = 上傳區，錯誤訊息用警告色 */
 .count { font-size: 12px; font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .upl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
 .upl .muted { font-weight: 400; font-size: 12px; }
 .upl .muted.err { color: var(--warn); font-weight: 600; }
+/* 工具列裡的小按鈕再縮小一點 */
 .compose-bar .btn.small { min-height: 36px; font-size: 13px; padding: 0 12px; border-radius: 10px; }
+/* 已上傳檔案的小標籤（檔名 + 刪除 ×）。
+   @starting-style 設定剛出現時的樣子（透明、往下 4px），配合 transition，檔案一上傳就會輕輕淡入浮上來 */
 .file-chip {
   display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 36px; padding: 2px 2px 2px 12px;
   border: 1px solid var(--accent-ring); border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 500;
   @starting-style { opacity: 0; transform: translateY(4px); }
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
+/* 檔名太長時：overflow: hidden + text-overflow: ellipsis + nowrap，超出的部分變成「…」 */
 .file-chip .fname { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+/* 檔案標籤右邊的「×」刪除按鈕 */
 .chip-x { width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-3); font-size: 18px; line-height: 1; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 .chip-x:hover { background: var(--surface); color: var(--ink); }
+/* 拖放上傳區：虛線框 */
 .drop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border: 1.5px dashed var(--line); border-radius: 14px; padding: 16px; background: var(--surface-2); }
 
-/* two-option picker (practice language) */
+/* 選項切換器（例如練習語言中文／英文、提問題數）：
+   width: fit-content 讓外框寬度剛好包住按鈕，不會撐滿整行 */
 .seg-pick { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line-soft); width: fit-content; }
 .seg-pick button {
   min-height: 40px; min-width: 96px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent;
@@ -485,20 +731,27 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
   transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 160ms var(--ease-out);
 }
 .seg-pick button:active { transform: scale(0.97); }
+/* 屬性選擇器 [屬性="值"]：只選到「提問題數」那一組切換器（它的 aria-labelledby 是 qcountLabel），按鈕窄一點 */
 .seg-pick[aria-labelledby="qcountLabel"] button { min-width: 64px; }
+/* aria-checked="true" 代表被選中的選項（aria 屬性也是給螢幕閱讀器看的狀態）：白底、浮起 */
 .seg-pick button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(16, 24, 40, .12), 0 0 0 1px var(--line-soft); }
 
+/* 勾選框 + 說明文字的一列 */
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-2); cursor: pointer; }
-/* Chinese: break only at punctuation so phrases stay whole */
+/* 中文換行：只在標點處換行，讓詞語保持完整（原理同上面首頁標題的 keep-all 說明） */
 .check span, .privacy span, .doc-note { word-break: keep-all; overflow-wrap: anywhere; }
+/* accent-color：把瀏覽器內建勾選框的顏色換成強調紫 */
 .check input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--accent); flex: none; }
+/* 隱私說明框：左邊一個紫色小圖示，右邊說明文字 */
 .privacy {
   display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 14px;
   background: var(--surface-2); border: 1px solid var(--line-soft); font-size: 13px; line-height: 1.6; color: var(--ink-2);
 }
 .privacy svg { flex: none; margin-top: 1px; color: var(--accent); }
 
-/* start button: arrow nudges on hover; spinner while the backend prepares questions */
+/* 開始按鈕：滑鼠移上去時箭頭往右推 3px；
+   後端正在出題時（加上 .loading），隱藏箭頭、改顯示一個旋轉的載入圈圈，並暫停點擊（pointer-events: none）。
+   載入圈圈用 ::before 畫：圓形、淡白色邊框，只有上緣是純白，轉起來就像在跑的圓圈。 */
 .start-btn svg { transition: transform 200ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .start-btn:hover svg { transform: translateX(3px); } }
 .start-btn.loading { pointer-events: none; opacity: .85; }
@@ -507,109 +760,165 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
   content: ""; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff;
   animation: spin 650ms linear infinite;
 }
+/* 旋轉一整圈的動畫 */
 @keyframes spin { to { transform: rotate(360deg); } }
+/* 減少動態模式：檔案標籤只淡入不移動；載入圈圈轉慢一點（1.6 秒一圈），但不完全停止，仍能表示「處理中」 */
 @media (prefers-reduced-motion: reduce) {
   .file-chip { transition: opacity 150ms ease; }
   .start-btn.loading::before { animation-duration: 1.6s; }
 }
 
-/* camera */
+/* ==========================================================================
+   鏡頭畫面與面試通話
+   ========================================================================== */
+/* 鏡頭畫面容器：深色底、圓角、固定高度 380px；position: relative 讓裡面的元素可以用絕對定位疊在畫面上 */
 .cam {
   position: relative; background: var(--cam); border-radius: 16px; height: 380px; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
 }
+/* 小尺寸的鏡頭畫面 */
 .cam.small { height: 200px; border-radius: 14px; }
+/* 鏡頭影片鋪滿容器：object-fit: cover 等比例放大裁切填滿（不會變形、不留黑邊）；
+   transform: scaleX(-1) 左右翻轉，像照鏡子一樣，使用者看自己比較自然 */
 .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+/* 疊在影片上的圖層（例如臉部偵測框的畫布、置中提示），pointer-events: none 讓點擊穿透到下面 */
 .cam .cam-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cam .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+/* 畫面左上角的小標籤（例如即時心率，.hr 是心率專用的橘色標籤） */
 .cam .tags { position: absolute; left: 14px; top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
 .cam .tag { background: rgba(255,255,255,.14); color: #E8ECF1; font-size: 13px; padding: 5px 10px; border-radius: 999px; }
 .cam .tag.hr { background: rgba(224,164,88,.22); color: #F2C98E; }
+/* 右下角的錄影狀態膠囊（紅點 + 文字）、左下角的鏡頭控制按鈕（半透明白底） */
 .cam .rec { position: absolute; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.14); color: #fff; font-size: 14px; padding: 7px 12px; border-radius: 999px; }
 .cam .cam-btn { position: absolute; left: 14px; bottom: 14px; }
 .cam .cam-btn .btn { background: rgba(255,255,255,.92); color: #151A2D; border: 0; }
 
-/* interview call: AI interviewer tile + your camera tile, side by side */
+/* 面試通話畫面：AI 面試官的畫面 + 你自己的鏡頭畫面，左右並排（像視訊會議） */
 .call { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* aspect-ratio: 4 / 3：固定寬高比為 4:3，高度依寬度自動計算（所以 height 設成 auto），畫面縮放時比例不變 */
 .call .cam { height: auto; aspect-ratio: 4 / 3; }
 .call .cam .overlay svg { height: 62%; width: auto; }
+/* 手機上兩個畫面改成上下排列 */
 @media (max-width: 720px) { .call { grid-template-columns: 1fr; } }
 
+/* ---------- AI 面試官畫面（.iv = interviewer） ---------- */
+/* 面試官圖片還沒載入或載入失敗時顯示的圓形佔位圖（裡面寫「AI」） */
 .iv-ph { width: 96px; height: 96px; border-radius: 50%; background: rgba(255,255,255,.1); color: #C4B5FD; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; }
+/* 面試官的圖片／影片鋪滿畫面；transform: none 取消上面 .cam video 的鏡像翻轉（面試官不需要像照鏡子） */
 .cam .iv-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: none; }
+/* 圖片檔案載入失敗（加上 .missing）時隱藏，露出下面的佔位圖 */
 .iv-media.missing { display: none; }
+/* 面試官表情用「圖片疊加」做：多張臉部表情圖疊在同一位置，預設全部透明；
+   base（基本臉）和 on（目前要顯示的表情）才顯示出來。
+   眨眼圖（data-e="blink"）用 70 毫秒的快速淡入淡出，看起來像自然眨眼。 */
 .iv .iv-face { opacity: 0; }
 .iv .iv-face.base, .iv .iv-face.on { opacity: 1; }
 .iv .iv-face[data-e="blink"] { transition: opacity 70ms ease-in-out; }
+/* 面試官畫面上的標籤：半透明深色底；backdrop-filter: blur(6px) 把標籤「後面」的畫面模糊，形成毛玻璃效果，文字更好讀 */
 .iv .tag, .iv .rec { background: rgba(14,17,22,.55); color: #fff; backdrop-filter: blur(6px); }
+/* 「正在說話」提示：平常透明，面試官說話時（.iv 加上 .talking）淡入顯示；
+   旁邊的小圓點從淡紫色變成綠色，並以 1 秒為週期一明一暗地閃爍 */
 .iv-talk { opacity: 0; transition: opacity .25s ease; }
 .iv.talking .iv-talk { opacity: 1; }
 .iv-dot { width: 9px; height: 9px; border-radius: 50%; background: #C4B5FD; flex: none; }
 .iv.talking .iv-dot { background: #7FD49B; animation: iv-pulse 1s ease-in-out infinite; }
+/* 閃爍動畫：動畫中段（50%）變暗到 35% 不透明度，頭尾是原本的樣子 */
 @keyframes iv-pulse { 50% { opacity: .35; } }
+/* 減少動態模式：隱藏面試官的影片（只留靜態圖片），說話圓點也不閃爍 */
 @media (prefers-reduced-motion: reduce) {
   .iv video { display: none; }
   .iv.talking .iv-dot { animation: none; }
 }
 
-/* conversation */
+/* ---------- 對話區 ---------- */
+/* 面試官提問：左邊圓形頭像（avatar），右邊題目文字（18px 較大字） */
 .ask { display: flex; gap: 12px; align-items: flex-start; }
 .avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-ring); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
 .ask p { margin: 2px 0 0; font-size: 18px; font-weight: 500; }
+/* 逐字稿區塊（tx = transcript）：顯示語音辨識出來的回答文字；
+   tx-partial 是「還在辨識中、尚未確定」的文字，顏色較淡；
+   tx-type 是可以自己打字修改回答的文字框；tx-note 是下方的小提示（預留一行高度，避免文字出現時版面跳動） */
 .tx { background: var(--surface-2); border-radius: 10px; padding: 12px 16px; font-size: 15px; color: var(--ink-2); }
 .tx { line-height: 1.7; min-height: 64px; }
 .tx-partial { color: var(--ink-3); }
 .tx-type { width: 100%; box-sizing: border-box; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; font: inherit; font-size: 15px; color: var(--ink); resize: vertical; }
 .tx-note { margin: 0; font-size: 13px; min-height: 1.2em; }
+/* 操作按鈕列（例如「回答完畢」等按鈕），可自動換行 */
 .acts { display: flex; flex-wrap: wrap; gap: 10px; }
 
-/* alerts and metrics */
+/* ---------- 提醒卡與數據指標 ---------- */
+/* 緊張提醒卡（表情和心率看起來比在等候室時緊繃時出現，詢問要不要播放放鬆音樂）：橘色系底色與邊框 */
 .alert { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .alert b { color: var(--warn); font-size: 16px; }
 .alert p { margin: 0; font-size: 14px; color: var(--ink-2); }
+/* 放鬆音樂卡：紫色底、白字。深色模式下的 --accent 是較亮的淡紫，配白字不夠清楚，所以另外指定一個較深的紫色 */
 .music { background: var(--accent); color: #fff; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 @media (prefers-color-scheme: dark) { .music { background: #4C2A9E; } }
 .music p { margin: 0; font-size: 14px; color: #EDE7FF; }
 .music-head { display: flex; align-items: center; gap: 10px; }
 .music-head b { font-size: 16px; }
+/* 音樂播放中的「等化器」小動畫：4 根白色細條上下跳動。
+   transform-origin: bottom 讓細條從底部往上伸縮；scaleY 是垂直方向的縮放比例。
+   每根細條用負的 animation-delay 錯開起始時間（負值 = 一開始就從動畫中途播起），看起來高低不一 */
 .eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 16px; }
 .eq i { width: 3px; height: 16px; border-radius: 2px; background: #fff; transform-origin: bottom; transform: scaleY(.375); animation: eq 1.1s ease-in-out infinite; }
 .eq i:nth-child(2) { animation-delay: -.3s; }
 .eq i:nth-child(3) { animation-delay: -.6s; }
 .eq i:nth-child(4) { animation-delay: -.9s; }
 @keyframes eq { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+/* 減少動態模式：等化器不跳動，固定在 62.5% 的高度 */
 @media (prefers-reduced-motion: reduce) { .eq i { animation: none; transform: scaleY(.625); } }
+/* 音樂卡底部一列：曲目資訊 + 音量滑桿（vol） */
 .music-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: #EDE7FF; }
 .vol { display: flex; align-items: center; gap: 8px; }
 .vol input { width: 120px; accent-color: #fff; }
 .music .btn { background: #fff; color: #5B21B6; border: 0; }
+/* 數據指標小方塊：.v 是大數字，.v.warn 代表數值異常時改用警告色 */
 .metric { background: var(--surface-2); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
 .metric .v { font-size: 23px; font-weight: 700; }
 .metric .v.warn { color: var(--warn); }
+/* 橫向進度條（meter）：灰色底軌，裡面的 div 是填滿部分（寬度由 JavaScript 設定） */
 .meter { height: 10px; border-radius: 5px; background: var(--line-soft); overflow: hidden; }
 .meter > div { height: 10px; background: var(--warn-bar); }
+/* 鍵值列（kv = key-value）：左邊名稱、右邊數值，底下一條分隔線 */
 .kv { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
 .kv b { font-size: 16px; }
 
-/* presentation */
+/* ==========================================================================
+   課堂報告頁（presentation）
+   ========================================================================== */
+/* 投影片預覽卡：外框 */
 .slide { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+/* 投影片內容區：aspect-ratio: 16 / 9 固定為一般投影片的寬螢幕比例。
+   max-width 用 ch 單位（約一個「0」字元的寬度），限制每行字數，讓標題和內文不會拉得太長 */
 .slide-body { aspect-ratio: 16 / 9; background: var(--accent-soft); display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: clamp(20px, 5vw, 48px); }
 .slide-body small { color: var(--accent); font-weight: 600; font-size: 14px; }
 .slide-body strong { font-size: clamp(20px, 3vw, 32px); font-weight: 900; line-height: 1.3; max-width: 22ch; }
 .slide-body span { color: var(--ink-2); max-width: 46ch; }
+/* 投影片下方的控制列（例如上一頁／下一頁按鈕、頁碼） */
 .slide-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line-soft); }
+/* 只有圖示的方形按鈕（44×44px，手指好點） */
 .icon-btn { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+/* 提問清單中的每一題（.q）；目前正在回答的那題（.on）用淡紫底色和紫色邊框標示。
+   平常邊框設為 transparent（透明），選中時才上色，這樣切換時卡片大小不會跳動 */
 .q { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 10px; background: var(--surface-2); border: 1px solid transparent; }
 .q.on { background: var(--accent-soft); border-color: var(--accent-ring); }
 .q span:last-child { font-size: 16px; font-weight: 500; }
 
-/* report */
+/* ==========================================================================
+   報告頁（report）
+   ========================================================================== */
+/* 報告頁的卡片：更大的圓角、較淡的邊框，加上兩層柔和陰影（一層貼近、一層擴散），看起來更有質感 */
 .report .card {
   border-radius: 20px; border-color: var(--line-soft); padding: 24px 28px;
   box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 30px rgba(16, 24, 40, .06);
 }
 @media (max-width: 720px) { .report .card { padding: 20px 18px; } }
+/* 總評卡（verdict）：左邊總分儀表、右邊總結文字；背景是從淡紫到白色的斜向漸層。
+   !important 是為了蓋過 .report .card 等其他規則的背景設定 */
 .verdict { display: flex; flex-wrap: wrap; gap: 28px 36px; align-items: center; background: linear-gradient(135deg, var(--accent-soft), var(--surface) 60%) !important; }
+/* 總分圓形儀表（SVG）：g-off 是灰色底軌、g-on 是紫色的分數弧線；
+   .gauge-c 用 position: absolute + inset: 0 疊在儀表正中間，顯示分數 n 和「/ 滿分」of */
 .gauge { position: relative; width: 210px; flex: none; margin: 0 auto; }
 .gauge svg { width: 100%; height: auto; display: block; }
 .gauge .g-on { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
@@ -617,8 +926,11 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .gauge-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .gauge-c .n { font-size: 48px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
 .gauge-c .of { font-size: 18px; color: var(--ink-3); margin-left: 2px; }
+/* 進步幅度的綠色膠囊（delta = 變化量） */
 .delta { font-size: 13px; font-weight: 600; color: var(--ok); background: var(--ok-bg); padding: 4px 10px; border-radius: 999px; margin-top: 6px; }
+/* 一句話總結 */
 .summary { font-size: 19px; font-weight: 700; margin: 0; }
+/* 統計小卡（stat）：上方圖示 + 狀態膠囊（ok 綠色正常 / warn 橘色注意），下方大數值 stat-v 和名稱 stat-l */
 .stat { background: var(--surface); border: 1px solid var(--line-soft); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stat-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; }
 .stat-ic { width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex: none; }
@@ -628,14 +940,24 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .stat-v { font-size: 24px; font-weight: 700; line-height: 1.25; }
 .stat-l { font-size: 14px; color: var(--ink-2); font-weight: 500; }
 
-/* report charts */
+/* ---------- 報告圖表（ch = chart） ---------- */
+/* 兩張圖表並排：repeat(auto-fit, minmax(300px, 1fr)) = 每欄至少 300px，
+   放得下幾欄就排幾欄（寬螢幕兩欄、窄螢幕自動變一欄），不需要另外寫 @media */
 .ch-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
 .ch-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ch-card b { font-size: 15px; }
+/* 圖表外框設 position: relative，讓滑鼠提示框（.ch-tip）可以相對它定位 */
 .ch-box { position: relative; }
+/* 繪圖區：最小高度 210px；滑鼠游標變成十字準星，方便對準資料點；鍵盤聚焦時顯示紫色外框 */
 .ch-plot { min-height: 210px; }
 .ch-plot svg { display: block; overflow: visible; cursor: crosshair; }
 .ch-plot svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+/* 圖表裡的 SVG 元素（SVG 用 fill 填色、stroke 畫線）：
+   ch-gl = 背景格線；ch-base = 基準線（例如靜息心率），stroke-dasharray: 4 4 畫成虛線（4px 實、4px 空）；
+   ch-tick = 座標軸刻度文字；
+   ch-relax / ch-focus = 標示背景音樂在「放鬆模式」「專注模式」播放時段的色塊（綠、淡紫）；
+   ch-music = 播放音樂時段的淡紫色塊（目前 app.js 主要使用 relax / focus 兩種）；
+   ch-empty = 沒有資料時顯示的提示文字 */
 .ch-gl { stroke: var(--line-soft); stroke-width: 1; }
 .ch-base { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 4 4; }
 .ch-tick { fill: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -643,27 +965,38 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .ch-relax { fill: var(--ok-bg); }
 .ch-focus { fill: var(--accent-soft); }
 .ch-empty { fill: var(--ink-3); font-size: 13px; }
+/* 圖例：每個小色塊 <i> 對應圖中的一種顏色 */
 .ch-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--ink-2); }
 .ch-legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .ch-legend i.relax { background: var(--ok-bg); border: 1px solid var(--ok); }
 .ch-legend i.focus { background: var(--accent-soft); border: 1px solid var(--accent); }
 
-/* expression vs. heart rate cross-check */
+/* ---------- 表情與心率交叉比對 ---------- */
+/* 把「臉部表情看起來緊不緊張」和「心率顯示緊不緊張」對照，分成幾種情況各一個方塊（兩欄格線） */
 .mix-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 640px) { .mix-grid { grid-template-columns: 1fr; } }
 .mix-tile { border: 1px solid var(--line-soft); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; background: var(--surface); min-width: 0; }
 .mix-tile p { margin: 0; font-size: 14px; color: var(--ink-2); line-height: 1.6; }
+/* 方塊裡的大百分比數字 */
 .mix-p { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* 只有內在（心率）或只有外在（表情）顯示緊張的方塊用淡紫色；兩者都緊張（mix-both）用警告橘色強調 */
 .mix-inner, .mix-outer { border-color: var(--accent-ring); background: var(--accent-soft); }
 .mix-both { border-color: var(--warn-line); background: var(--warn-bg); }
+/* 交叉比對的明細清單 */
 .mix-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .mix-list li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
+/* 折線圖元素：ch-area = 線下方的淡紫面積；ch-line = 紫色折線；ch-dot = 資料點（外圈用表面色描邊，和背景分開）；
+   ch-label = 數值標籤；ch-cross = 滑鼠所在位置的十字參考線。
+   ch-halo：paint-order: stroke 讓「描邊」先畫、文字後畫，搭配表面色的粗描邊，
+   等於在文字周圍加一圈底色光暈，即使文字壓在線條上也看得清楚 */
 .ch-area { fill: var(--accent); fill-opacity: .1; }
 .ch-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .ch-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
 .ch-label { fill: var(--ink); font-size: 12px; font-weight: 600; }
 .ch-halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .ch-cross line { stroke: var(--ink-3); stroke-width: 1; }
+/* 滑鼠停在圖表上時出現的提示框（tooltip）：絕對定位在圖表上方，
+   pointer-events: none 讓它不會擋住滑鼠；ch-tip-h 是標題（例如時間）、ch-tip-r 是每一列數值 */
 .ch-tip {
   position: absolute; top: 4px; z-index: 2; pointer-events: none; white-space: nowrap;
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;
@@ -673,12 +1006,18 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .ch-tip-r { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
 .ch-tip-r i { width: 12px; height: 2px; border-radius: 1px; background: var(--accent); flex: none; }
 .ch-tip-r b { color: var(--ink); font-size: 14px; }
+/* 可展開的原始資料表（用 <details> / <summary> 做，點標題才展開）。
+   tbl-scroll：表格太寬時可以左右捲動，不會撐破版面。
+   border-collapse: collapse 讓相鄰儲存格共用一條框線。
+   數字欄靠右對齊；:nth-child(-n+2) 選到「前兩欄」，讓前兩欄（文字欄）靠左對齊。 */
 .tbl summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--accent); width: fit-content; }
 .tbl-scroll { overflow-x: auto; margin-top: 10px; }
 .tbl table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .tbl th, .tbl td { padding: 8px 12px; border-bottom: 1px solid var(--line-soft); text-align: right; white-space: nowrap; }
 .tbl th:nth-child(-n+2), .tbl td:nth-child(-n+2) { text-align: left; }
 .tbl th { color: var(--ink-3); font-weight: 600; font-size: 13px; }
+/* 逐題回顧按鈕（qbtn）：左邊題目與分數小長條（qbar），右邊分數；
+   選中的題目（.on）紫色邊框，長條也從半透明變成實色 */
 .qbtn-l { flex: 1; min-width: 0; }
 .qbar { display: block; height: 6px; border-radius: 3px; background: var(--line-soft); margin-top: 8px; overflow: hidden; }
 .qbar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); opacity: .45; }
@@ -689,76 +1028,117 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 }
 .qbtn.on { border-color: var(--accent); }
 .qbtn b { font-size: 18px; }
+/* 灰底內容框（box），blue 款是淡紫底 */
 .box { background: var(--surface-2); border-radius: 10px; padding: 14px 16px; }
 .box.blue { background: var(--accent-soft); }
+/* 小標題配色：h-ok 綠（做得好）、h-warn 橘（待改進）、h-blue 紫（建議） */
 .h-ok { color: var(--ok); font-size: 14px; }
 .h-warn { color: var(--warn); font-size: 14px; }
 .h-blue { color: var(--accent); font-size: 14px; }
+/* 一排小標籤（chips），可自動換行 */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { font-size: 13px; padding: 6px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+/* 頁面底部置中的小字聲明（「影像與聲音只在這台裝置分析；題目與回饋由 AI 產生，僅供練習參考」） */
 .demo-flag { font-size: 12px; color: var(--ink-3); text-align: center; margin-top: 24px; }
 
-/* ---------- preparation page (#prep): AI questions + resting heart rate + speech model ---------- */
+/* ==========================================================================
+   準備頁（#prep）：同時進行三件事 —— AI 出題、量測靜息心率、載入語音辨識模型
+   ========================================================================== */
+/* 準備清單卡片：每一個步驟（prep-step）左邊是狀態圖示，右邊是標題 + 說明小字 */
 .prep-card { gap: 18px; }
 .prep-step { display: flex; gap: 12px; align-items: flex-start; }
 .prep-step > div { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
 .prep-step .muted { font-size: 13px; }
+/* 步驟狀態圖示（進行中）：灰色圓框、上緣紫色，持續旋轉，看起來像載入中的轉圈圈 */
 .prep-ic {
   flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%;
   border: 2px solid var(--line); border-top-color: var(--accent);
   animation: prep-spin 0.9s linear infinite;
 }
+/* 步驟完成（.done）：停止旋轉，變成綠色實心圓，中間用 data URL 內嵌的白色勾勾 SVG 圖。
+   background 的 "center / 13px no-repeat" = 圖片置中、大小 13px、不重複鋪排 */
 .prep-step.done .prep-ic {
   animation: none; border-color: var(--ok);
   background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 13px no-repeat;
 }
+/* 旋轉一圈的動畫；減少動態模式下轉慢一點（2.4 秒一圈） */
 @keyframes prep-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .prep-ic { animation-duration: 2.4s; } }
+/* 準備頁上方的置中標題與說明 */
 .prep-head { text-align: center; max-width: 640px; margin: 0 auto 20px; display: flex; flex-direction: column; gap: 10px; }
 .prep-head .muted { font-size: 15px; line-height: 1.6; }
-/* resting heart rate countdown ring */
+/* 靜息心率量測的倒數圓環。原理：
+   - 兩個 SVG 圓疊在一起：pt-track 是灰色底圈，pt-fill 是紫色進度圈。
+   - SVG 的圓預設從「3 點鐘方向」開始畫，所以把整個 svg 旋轉 -90 度，讓進度從 12 點鐘方向開始。
+   - HTML 裡的圓設了 pathLength="100"，把圓周長當作 100 單位來算。
+     stroke-dasharray: 100 = 虛線的「實線段」長 100（剛好一整圈）；
+     stroke-dashoffset 是把虛線往後推多少：100 = 整圈都推掉（看不到），0 = 整圈畫滿。
+     JavaScript 依倒數進度改變 dashoffset，圓環就會一點一點畫滿；transition 讓變化平滑。
+   - 中間的數字 <b> 用 position: absolute + inset: 0 疊在圓環正中央。 */
 .pt-ring { position: relative; flex: none; width: 64px; height: 64px; }
 .pt-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .pt-ring circle { fill: none; stroke-width: 6; }
 .pt-track { stroke: var(--line); }
 .pt-fill { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 0.5s linear; }
 .pt-ring b { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; font-size: 20px; font-variant-numeric: tabular-nums; }
+/* 減少動態模式：圓環直接跳到新進度，不做平滑過渡 */
 @media (prefers-reduced-motion: reduce) { .pt-fill { transition: none; } }
+/* 步驟無法進行（.off，例如鏡頭不能用）：停止旋轉，圓框變成警告色 */
 .prep-step.off .prep-ic { animation: none; border-color: var(--warn); }
-/* preparation page layout: big countdown in the middle, small camera + checklist below */
+/* 準備頁版面：中間是大的倒數圓環，下面是小的鏡頭畫面 + 準備清單 */
 .prep-hero { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 auto 22px; text-align: center; }
+/* 大尺寸倒數圓環（164px）：線條細一點、數字放大到 54px，數字下方可加一行小字（small） */
 .pt-ring.big { width: 164px; height: 164px; margin-bottom: 4px; }
 .pt-ring.big circle { stroke-width: 4; }
 .pt-ring.big b { font-size: 54px; font-weight: 700; }
 .pt-ring b small { display: block; margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+/* 圓環下方的標題與剩餘秒數說明；min-height 預留一行高度，文字出現時版面不會跳動 */
 .prep-hero-title { font-size: 17px; }
 .prep-hero .muted { font-size: 14px; min-height: 1.4em; }
+/* 鏡頭畫面和準備清單卡片並排（放不下時換行），整列置中 */
 .prep-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 20px; max-width: 880px; margin: 0 auto; }
 .prep-cam { flex: 1 1 320px; max-width: 400px; min-width: 0; }
+/* 準備頁的鏡頭畫面固定 16:9 寬螢幕比例，高度隨寬度自動計算 */
 .prep-cam .cam { height: auto; aspect-ratio: 16 / 9; }
 .prep-row .prep-card { flex: 1 1 300px; max-width: 400px; }
+/* 準備頁的大字提示框（例如「請自然坐好、臉在畫面中、頭部不要動，慢慢呼吸。」）：淡紫底、紫框 */
 .prep-tip { margin-top: 12px; padding: 14px 24px; font-size: 19px; font-weight: 600; line-height: 1.5; color: var(--ink); max-width: 600px;
   background: var(--accent-soft); border: 1.5px solid var(--accent-ring); border-radius: 14px; }
-/* transcript header with the microphone level bar */
+/* 逐字稿標題列：左邊標題，右邊是麥克風音量條 */
 .tx-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* 麥克風音量條：灰色底軌，裡面的綠色 <i> 用 scaleX（水平縮放）表示音量大小。
+   transform-origin: left center 讓它從左邊往右伸長；預設 0.03（幾乎是空的），
+   JavaScript 依即時音量改變縮放比例，transition 0.12 秒讓跳動平順。
+   用 transform 而不是改 width，是因為 transform 不需要重新排版，效能較好。 */
 .mic-level { flex: none; width: 72px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .mic-level i { display: block; height: 100%; background: var(--ok); transform-origin: left center; transform: scaleX(0.03); transition: transform 0.12s linear; }
-/* "End and see report" at the bottom of the practice pages */
+/* 練習頁面最下方的「結束並查看報告」按鈕，置中；
+   width: min(100%, 440px) = 取「滿版寬」和「440px」較小者，手機上滿版、大螢幕最多 440px */
 .end-row { display: flex; justify-content: center; margin-top: 24px; }
 .end-row .btn { width: min(100%, 440px); justify-content: center; padding-top: 14px; padding-bottom: 14px; }
-/* setup: the choices that apply to both modes, under the mode-specific fields */
+/* 設定頁（後加的覆寫規則）：兩種模式共用的選項（例如練習語言），放在各模式專屬欄位的下方，上面有一條分隔線 */
 .setup-opts { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; margin-top: 4px; border-top: 1px solid var(--line-soft); }
-/* setup: the right card is only as tall as its content and stays in view while the left form scrolls */
+/* 設定頁：右邊的摘要卡片只和自己的內容一樣高（不再拉長），而且左邊表單往下捲動時，它會一直留在畫面上。
+   - align-self: start：在格線中靠上對齊，不被拉伸成和左欄一樣高（覆蓋前面 align-items: stretch 的效果）。
+   - position: sticky + top: 20px：「黏性定位」，平常跟著頁面捲動，
+     但捲到距離視窗頂端 20px 時就黏住不動，直到它所在的格線區塊捲完為止。
+   - 這裡也把檢查清單和開始按鈕的 margin-top 改回 0（覆蓋前面推到底部的設定）。
+   - 寬度 900px 以下（單欄排版）取消黏性定位（static = 一般定位），否則在手機上會擋住內容。 */
 .setup-grid > .setup-side { align-self: start; position: sticky; top: 20px; }
 .setup-side .ready, .setup-side .start-btn { margin-top: 0; }
 @media (max-width: 900px) { .setup-grid > .setup-side { position: static; } }
-/* preparation page: waiting on a chair outside the interview room (img/waiting-room.jpg), washed out so text stays readable */
+/* 準備頁背景：一張「坐在面試室外面椅子上等候」的照片（img/waiting-room.jpg），刷淡處理讓文字仍然清楚。
+   - 上層是一個由上到下的漸層遮罩：color-mix(in srgb, var(--bg) 64%, transparent) 是「64% 頁面底色 + 36% 透明」，
+     往下漸變到 86% 底色，所以照片上方比較看得到、下方幾乎被底色蓋住。
+     因為用的是 var(--bg)，深色模式時遮罩自動變成深色。
+   - 下層是照片：center 置中、/ cover 等比例放大填滿整個畫面、no-repeat 不重複、fixed 捲動時不跟著移動。 */
 body.on-prep {
   background:
     linear-gradient(color-mix(in srgb, var(--bg) 64%, transparent), color-mix(in srgb, var(--bg) 86%, transparent)),
     url("img/waiting-room.jpg") center / cover no-repeat fixed;
 }
-/* preparation page v2: camera at the top (near the webcam) with the countdown beside it */
+/* 準備頁第二版版面（覆蓋上面的舊設定）：鏡頭畫面放在最上方（靠近筆電鏡頭的位置，使用者看畫面時視線比較自然），
+   倒數圓環放在鏡頭畫面旁邊；下方依序是提示框（prep-tipwrap 置中）和準備清單卡片。 */
 .prep .prep-head { margin-bottom: 16px; }
 .prep-top { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 36px; max-width: 900px; margin: 0 auto 18px; }
 .prep-top .prep-cam { flex: 1 1 360px; max-width: 520px; }
@@ -766,5 +1146,6 @@ body.on-prep {
 .prep-tipwrap { display: flex; justify-content: center; margin: 0 auto 18px; }
 .prep-tipwrap .prep-tip { margin-top: 0; }
 .prep-row .prep-card { max-width: 520px; }
-/* "Sample report" badge next to the report title (only on #report?sample) */
+/* 報告標題旁邊的「範例報告」小徽章（只在網址是 #report?sample 的範例報告頁出現）；
+   vertical-align: middle 讓它和標題文字垂直置中對齊 */
 .page-title .sample-badge { font-size: 13px; font-weight: 600; vertical-align: middle; margin-left: 8px; background: var(--accent-soft); color: var(--accent); }
