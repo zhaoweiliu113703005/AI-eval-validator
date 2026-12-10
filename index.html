@@ -12,10 +12,15 @@
 -->
 <!-- lang="zh-Hant" 告訴瀏覽器和螢幕報讀軟體：預設語言是繁體中文 -->
 <html lang="zh-Hant">
+<!--
+  <head>（頁首資訊區）：放「給瀏覽器看的設定」，例如編碼、標題、要載入哪些檔案。
+  這裡面的東西大多不會直接顯示在網頁畫面上（標題會顯示在瀏覽器分頁上）。
+-->
 <head>
   <!-- 使用 UTF-8 編碼，中文字才不會變成亂碼 -->
   <meta charset="utf-8">
   <!-- 讓手機用裝置實際寬度來排版，而不是把電腦版縮小顯示 -->
+  <!-- initial-scale=1：網頁一打開時的縮放倍率是 1 倍（不放大也不縮小） -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- 瀏覽器分頁上顯示的標題（中英並列） -->
   <title>AI 臨場教練 | AI Practice Coach</title>
@@ -26,16 +31,28 @@
       icon-192.png：Android 等裝置用的較大圖示（192x192 像素）
       apple-touch-icon.png：iPhone / iPad「加入主畫面」時使用的圖示
   -->
+  <!--
+    <link> 的屬性說明：rel="icon" 表示「這是網站圖示」；type 是檔案格式（PNG 圖片）；
+    sizes 是圖示尺寸；href 是檔案放在哪裡（這裡是相對路徑：icons 資料夾裡的檔案）。
+    瀏覽器會依照需要的大小，自己挑一個最適合的圖示來用。
+  -->
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <!-- rel="apple-touch-icon"：蘋果裝置專用的主畫面圖示 -->
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <!-- 手機瀏覽器網址列的底色（深藍色），讓網址列和網站配色一致 -->
+  <!-- <meta> 標籤是「關於這個網頁的資料」：name 是資料名稱、content 是資料內容 -->
   <meta name="theme-color" content="#151A2D">
   <!--
     preconnect（預先連線）：提早和 Google Fonts 的伺服器建立連線，
     之後真的下載字型時就能省下一點等待時間，畫面出來得比較快。
   -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <!--
+    fonts.googleapis.com 負責提供字型的設定檔（CSS），fonts.gstatic.com 才是真正放字型檔的地方。
+    crossorigin：字型檔是從別的網站（別的網域）下載的，瀏覽器規定要用「跨來源」模式下載，
+    所以預先連線時也要加上 crossorigin，提早建立的連線之後才用得到。
+  -->
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!--
     從 Google Fonts 載入三種字型：
@@ -44,10 +61,17 @@
       Noto Sans TC：繁體中文字
     display=swap 表示字型還沒下載完時，先用系統字型顯示文字，不會讓畫面空白。
   -->
+  <!--
+    rel="stylesheet" 表示這是一份樣式表（CSS）。網址裡用 & 符號串起好幾個字型，
+    wght@400;500;600;700 代表要下載哪幾種粗細（數字越大越粗）。
+  -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
   <!-- 網站自己的樣式表：所有顏色、排版、按鈕外觀都寫在 style.css -->
+  <!-- <link> 放在 <head> 裡：瀏覽器會先把樣式載入好再畫出畫面，避免畫面先出現沒有樣式的醜樣子 -->
   <link rel="stylesheet" href="style.css">
+<!-- <head> 到這裡結束 -->
 </head>
+<!-- <body>（內容區）：真正會顯示在畫面上的東西都放在這裡面 -->
 <body>
   <!--
     頂端列（每個畫面都會看到）。
@@ -55,8 +79,17 @@
     由 app.js 依照目前選擇的語言（中文或英文）填入對應文字。
     i18n 是 internationalization（國際化 / 多語言）的縮寫，因為中間有 18 個字母。
   -->
+  <!--
+    <header> 是 HTML5 的「語意標籤」，代表頁首區塊；用它取代普通的 <div>，
+    螢幕報讀軟體和搜尋引擎就能知道這一塊是頁首。class="topbar" 讓 style.css 找到它並套用樣式。
+  -->
   <header class="topbar">
     <!-- 左邊的品牌 Logo：點了會回到首頁（#intro 畫面）。aria-label 是給螢幕報讀軟體念的名稱 -->
+    <!--
+      <a> 是超連結；href="#intro" 只會改變網址的 # 片段，不會重新載入整個網頁，
+      app.js 偵測到網址改變後，就把畫面換成首頁。
+      aria 開頭的屬性是「無障礙屬性」（ARIA），專門提供資訊給螢幕報讀軟體，畫面上看不到。
+    -->
     <a href="#intro" class="brand" aria-label="Home">
       <!-- 方塊裡的「練」字 Logo -->
       <span class="brand-mark">練</span>
@@ -66,8 +99,15 @@
     <!-- 右邊區塊：回首頁按鈕 + 語言切換 -->
     <div class="topbar-right">
       <!-- 「回首頁」按鈕；id="homeBtn" 讓 app.js 找到它：在首頁時 app.js 會把它隱藏，其他畫面才顯示 -->
+      <!-- id 在整個網頁裡必須是唯一的；class 則可以很多元素共用 -->
       <a href="#intro" class="home-btn" id="homeBtn">
         <!-- 房子形狀的小圖示（SVG 向量圖）；aria-hidden="true" 表示只是裝飾，報讀軟體會略過 -->
+        <!--
+          SVG 屬性說明：width / height 是顯示大小（16×16 像素）；viewBox="0 0 24 24" 是圖的座標範圍（24×24）；
+          fill="none" 不填色；stroke="currentColor" 線條顏色跟著目前的文字顏色走，所以按鈕變色時圖示也一起變；
+          stroke-width 是線條粗細；round 讓線條的端點和轉角都是圓的。
+          兩個 <path>（路徑）中，第一個畫屋頂的斜線，第二個畫房子本體和門。
+        -->
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>
         <!-- 按鈕文字（「首頁」/ "Home"），由 app.js 依語言填入 -->
         <span data-i18n="home"></span>
@@ -77,7 +117,12 @@
         app.js 會監聽點擊：按下後切換語言、把選擇存起來（下次開啟仍記得），再重畫整個畫面；
         目前選中的那顆按鈕會被加上 "on" 樣式（反白顯示）。
       -->
+      <!-- role="group"：告訴螢幕報讀軟體「這幾個按鈕是同一組」；aria-label="Language" 是這一組的名稱。 -->
       <div class="seg" role="group" aria-label="Language">
+        <!--
+          type="button" 明確表示這是一般按鈕，不是用來「送出表單」的按鈕。
+          data- 開頭的屬性（例如 data-lang）是可以自己取名的自訂資料，JavaScript 可以讀取它。
+        -->
         <button type="button" data-lang="zh">中文</button>
         <button type="button" data-lang="en">EN</button>
       </div>
@@ -88,11 +133,21 @@
     app.js 會依照網址的 # 片段（例如 #intro 首頁、#prep 準備頁）決定要顯示哪個畫面，
     把對應的 HTML 產生出來放進這裡。
   -->
+  <!--
+    <main> 是語意標籤，代表「網頁的主要內容」；一個網頁只會有一個 <main>。
+    id="app"：app.js 就是靠這個 id 找到這個區塊，再把畫面放進去。
+  -->
   <main id="app"></main>
   <!--
     載入整個網站的主程式 app.js。
     放在 <body> 最後面，是為了讓上面的 HTML 元素都先建立好，app.js 執行時才找得到它們。
   -->
+  <!--
+    <script src="..."> 會下載並執行外部的 JavaScript 檔案。
+    這裡沒有加 defer 或 async，所以瀏覽器讀到這一行時，會先下載並執行 app.js 才繼續往下；
+    因為它已經是 <body> 的最後一行，上面的畫面元素都準備好了，所以沒問題。
+  -->
   <script src="app.js"></script>
+<!-- <body> 到這裡結束，下一行的 </html> 是整份文件的結尾 -->
 </body>
 </html>

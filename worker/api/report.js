@@ -60,8 +60,7 @@ import { chat, parseJson, persona, errorReason, json } from "./agnes.js";
 //   - JSON-merkkijonojen sisällä ei saa käyttää tavallisia lainausmerkkejä " (kiinaksi käytetään 「」,
 //     englanniksi yksinkertaisia lainausmerkkejä), koska ne rikkoisivat JSONin.
 //   - Lopuksi: tulosta vain yksi JSON-olio eikä mitään muuta, annetun mallin mukaisesti.
-// Huom: nämä ohjeet on kirjoitettu haastattelua varten, mutta niitä käytetään myös esitelmätilassa;
-// silloin järjestelmäviestin alku käskee arvioimaan selkeyttä, asiassa pysymistä ja perusteluja STARin sijaan.
+// Huom: RULES on haastattelua varten. Esitelmätilassa käytetään alla olevaa PRESENT_RULES-versiota.
 const RULES = {
   zh: `你要替這場模擬面試寫回饋報告。每一題都要評分並給具體建議。
 規則：
@@ -87,6 +86,41 @@ Rules:
 - rewrite: a better version in 2 to 3 sentences. Any fact, number, or name the candidate did not say must be written as [Fill in: description]. Never invent facts.
 - tags: 2 to 3 short tags, e.g. "STAR: missing result", "Clear structure".
 - summary: 1 to 2 sentences for the whole interview, strengths first, then the most important thing to improve.
+- If body measurements are given, the summary may mention them, using only the numbers provided.
+- Inside JSON strings use single quotes, never double quotes.
+Output only one JSON object and nothing else:
+{"summary": "...", "questions": [{"question_id": "q1", "title": "...", "score": 7.5, "good": "...", "improve": "...", "quote": "...", "rewrite": "...", "tags": ["..."]}]}`,
+};
+
+// PRESENT_RULES = samat ohjeet esitelmän kysymys–vastaus-osuutta varten. Erot RULES-versioon:
+//   - arvioidaan opiskelijan vastauksia professorin kysymyksiin, ei työhaastattelua;
+//   - kriteerit: selkeä, asiassa pysyvä, perusteltu (data, menetelmä tai esimerkki), selkeä rakenne – ei STARia;
+//   - "hakija" on tässä "opiskelija", ja esimerkkitunnisteet ovat esim. "Perustelut puuttuvat", "Asiassa pysyvä".
+const PRESENT_RULES = {
+  zh: `你要替這場課堂報告的問答時間寫回饋報告。每一題都要評分並給具體建議。
+規則：
+- score：1 到 10 分，可以有一位小數。標準：回答清楚、切題、有根據（資料、方法或例子）、條理清楚。
+- title：這題的主題，10 個字以內。
+- good：做得好的地方，1 到 2 句，要具體提到回答內容。
+- improve：最需要改進的一點，1 到 2 句，說明為什麼。
+- quote：從學生的回答裡「逐字複製」一小段最能代表問題的原句（不超過 30 個字）；找不到就留空字串。不可以改寫。
+- rewrite：改進版本的參考說法，2 到 3 句。學生沒說過的事實、數字、名稱一律用〔請填入：說明〕代替，不可以編造。
+- tags：2 到 3 個短標籤，每個 8 個字以內，例如「缺少根據」「回答切題」。
+- summary：整場的總評，1 到 2 句，先講優點再講最重要的改進方向。
+- 如果有提供生理資料，summary 可以提到，但只能引用提供的數字。
+- JSON 字串裡不要用半形雙引號 "，需要引號時用「」。
+只輸出一個 JSON 物件，不要任何其他文字：
+{"summary": "...", "questions": [{"question_id": "q1", "title": "...", "score": 7.5, "good": "...", "improve": "...", "quote": "...", "rewrite": "...", "tags": ["..."]}]}`,
+  en: `Write the feedback report for the Q&A after this class presentation. Score every question and give concrete advice.
+Rules:
+- score: 1 to 10, one decimal allowed. Criteria: clear, on point, supported by evidence (data, method, or an example), clear structure.
+- title: the topic of the question, at most 5 words.
+- good: what went well, 1 to 2 sentences that mention the actual answer.
+- improve: the single most important improvement, 1 to 2 sentences, with the reason.
+- quote: copy WORD FOR WORD a short phrase from the student's answer that best shows the problem (at most 20 words); empty string if none. Never paraphrase.
+- rewrite: a better version in 2 to 3 sentences. Any fact, number, or name the student did not say must be written as [Fill in: description]. Never invent facts.
+- tags: 2 to 3 short tags, e.g. "No evidence", "On point".
+- summary: 1 to 2 sentences for the whole Q&A, strengths first, then the most important thing to improve.
 - If body measurements are given, the summary may mention them, using only the numbers provided.
 - Inside JSON strings use single quotes, never double quotes.
 Output only one JSON object and nothing else:
@@ -184,7 +218,7 @@ export async function onRequestPost({ request, env }) {
   const course = String(body.course || "").slice(0, 80);
   const talk = String(body.talk || "").slice(0, 3000);
   // system = järjestelmäviesti (system prompt): kertoo mallille, kuka se on ja miten arvioidaan.
-  // Se on rooli-lause + RULES-ohjeet. Tekstit suomeksi:
+  // Se on rooli-lause + ohjeet (esitelmä: PRESENT_RULES, haastattelu: RULES). Tekstit suomeksi:
   //   Esitelmä: "Olet [rooli], joka juuri kuuli opiskelijan esitelmän (aiheesta "[kurssi]") ja esitti
   //     sen jälkeen kysymyksiä. Arvioi jokainen vastaus kysymyksiisi (selkeä, asiassa pysyvä, perusteltu
   //     todisteilla) haastattelun STAR-mallin sijaan."
@@ -192,7 +226,7 @@ export async function onRequestPost({ request, env }) {
   // Kurssin tai työn nimi lisätään vain, jos se on annettu (muuten kohta jää pois).
   const system = present
     ? (en ? `You are a ${p.role} who just heard a student's presentation${course ? ` on "${course}"` : ""} and asked questions afterwards. Grade each answer to your questions (clear, on point, supported by evidence) instead of interview STAR.\n`
-          : `你是一位${p.role}，剛聽完一位學生${course ? `關於「${course}」的` : ""}課堂報告，並在報告後提問。請評每一題的回答（是否清楚、切題、有根據），不用面試的 STAR 標準。\n`) + RULES[lang]
+          : `你是一位${p.role}，剛聽完一位學生${course ? `關於「${course}」的` : ""}課堂報告，並在報告後提問。請評每一題的回答（是否清楚、切題、有根據），不用面試的 STAR 標準。\n`) + PRESENT_RULES[lang]
     : (en ? `You are a ${p.role} who just interviewed a university student${job ? ` for "${job}"` : ""}.\n`
           : `你是一位${p.role}，剛面試完一位${job ? `應徵「${job}」的` : ""}大學生。\n`) + RULES[lang];
   // context = esitelmätilassa puheen alku käyttäjäviestin alkuun, otsikolla "Esitelmän alku
