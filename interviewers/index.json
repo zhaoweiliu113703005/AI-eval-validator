@@ -1,7 +1,9 @@
 {
  "business": [
   "neutral.png",
+  "talk.png",
   "blink.png",
+  "smile.png",
   "read.png",
   "glance.png"
  ],
@@ -10,11 +12,22 @@
   "talk.png",
   "blink.png",
   "smile.png",
-  "read.png"
+  "read.png",
+  "glance.png"
  ],
  "hr": [
   "neutral.png",
   "talk.png",
+  "blink.png",
+  "smile.png",
+  "read.png",
+  "glance.png"
+ ],
+ "intl": [
+  "neutral.png",
+  "talk.png",
+  "blink.png",
+  "smile.png",
   "read.png",
   "glance.png"
  ],
@@ -23,12 +36,23 @@
   "talk.png",
   "blink.png",
   "smile.png",
-  "read.png"
+  "read.png",
+  "glance.png"
+ ],
+ "professor": [
+  "neutral.png",
+  "talk.png",
+  "blink.png",
+  "smile.png",
+  "read.png",
+  "glance.png"
  ],
  "software": [
   "neutral.png",
   "talk.png",
+  "blink.png",
   "smile.png",
-  "read.png"
+  "read.png",
+  "glance.png"
  ]
 }
