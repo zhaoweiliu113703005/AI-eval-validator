@@ -744,8 +744,8 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .mic-level { flex: none; width: 72px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .mic-level i { display: block; height: 100%; background: var(--ok); transform-origin: left center; transform: scaleX(0.03); transition: transform 0.12s linear; }
 /* "End and see report" at the bottom of the practice pages */
-.end-row { display: flex; justify-content: flex-end; margin-top: 24px; }
-.end-row .btn { min-width: 220px; justify-content: center; }
+.end-row { display: flex; justify-content: center; margin-top: 24px; }
+.end-row .btn { width: min(100%, 440px); justify-content: center; padding-top: 14px; padding-bottom: 14px; }
 /* setup: the choices that apply to both modes, under the mode-specific fields */
 .setup-opts { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; margin-top: 4px; border-top: 1px solid var(--line-soft); }
 /* setup: the right card is only as tall as its content and stays in view while the left form scrolls */
