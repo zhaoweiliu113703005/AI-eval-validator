@@ -1,37 +1,98 @@
 <!doctype html>
+<!--
+  index.html：整個網站「AI 臨場教練」唯一的 HTML 頁面（頁面外殼）。
+  這個檔案本身內容很少，只放：
+    1. <head>：網頁標題、分頁小圖示、字型、樣式表 style.css。
+    2. 頂端列（topbar）：左邊是品牌 Logo，右邊是「回首頁」按鈕和「中文 / EN」語言切換。
+    3. 一個空的 <main id="app">：真正的畫面（首頁、設定頁、面試頁、報告頁……）
+       都是 app.js 用 JavaScript 動態產生後塞進這裡的。
+  這種做法叫做「單頁應用程式」（SPA, Single Page Application）：
+  瀏覽器只載入這一頁，之後切換畫面時不會重新整理整個網頁，只是換掉 #app 裡的內容。
+  網址後面的 #intro 這類「井字號片段」（hash）用來記錄目前在哪個畫面。
+-->
+<!-- lang="zh-Hant" 告訴瀏覽器和螢幕報讀軟體：預設語言是繁體中文 -->
 <html lang="zh-Hant">
 <head>
+  <!-- 使用 UTF-8 編碼，中文字才不會變成亂碼 -->
   <meta charset="utf-8">
+  <!-- 讓手機用裝置實際寬度來排版，而不是把電腦版縮小顯示 -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 瀏覽器分頁上顯示的標題（中英並列） -->
   <title>AI 臨場教練 | AI Practice Coach</title>
-  <!-- Tab / home-screen icons (icons/favicon.svg is the source; the PNGs are rendered from it) -->
+  <!--
+    分頁小圖示與手機主畫面圖示。
+    icons/favicon.svg 是原始設計檔（向量圖），下面這些 PNG 圖檔都是從它轉出來的：
+      favicon-32.png：瀏覽器分頁上的小圖示（32x32 像素）
+      icon-192.png：Android 等裝置用的較大圖示（192x192 像素）
+      apple-touch-icon.png：iPhone / iPad「加入主畫面」時使用的圖示
+  -->
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <!-- 手機瀏覽器網址列的底色（深藍色），讓網址列和網站配色一致 -->
   <meta name="theme-color" content="#151A2D">
+  <!--
+    preconnect（預先連線）：提早和 Google Fonts 的伺服器建立連線，
+    之後真的下載字型時就能省下一點等待時間，畫面出來得比較快。
+  -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!--
+    從 Google Fonts 載入三種字型：
+      Inter：一般英文內文
+      Plus Jakarta Sans：英文粗體標題
+      Noto Sans TC：繁體中文字
+    display=swap 表示字型還沒下載完時，先用系統字型顯示文字，不會讓畫面空白。
+  -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+  <!-- 網站自己的樣式表：所有顏色、排版、按鈕外觀都寫在 style.css -->
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!--
+    頂端列（每個畫面都會看到）。
+    有 data-i18n="..." 屬性的元素，裡面的文字一開始是空的，
+    由 app.js 依照目前選擇的語言（中文或英文）填入對應文字。
+    i18n 是 internationalization（國際化 / 多語言）的縮寫，因為中間有 18 個字母。
+  -->
   <header class="topbar">
+    <!-- 左邊的品牌 Logo：點了會回到首頁（#intro 畫面）。aria-label 是給螢幕報讀軟體念的名稱 -->
     <a href="#intro" class="brand" aria-label="Home">
+      <!-- 方塊裡的「練」字 Logo -->
       <span class="brand-mark">練</span>
+      <!-- 網站名稱，文字由 app.js 依語言填入 -->
       <span class="brand-name" data-i18n="brand"></span>
     </a>
+    <!-- 右邊區塊：回首頁按鈕 + 語言切換 -->
     <div class="topbar-right">
+      <!-- 「回首頁」按鈕；id="homeBtn" 讓 app.js 找到它：在首頁時 app.js 會把它隱藏，其他畫面才顯示 -->
       <a href="#intro" class="home-btn" id="homeBtn">
+        <!-- 房子形狀的小圖示（SVG 向量圖）；aria-hidden="true" 表示只是裝飾，報讀軟體會略過 -->
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>
+        <!-- 按鈕文字（「首頁」/ "Home"），由 app.js 依語言填入 -->
         <span data-i18n="home"></span>
       </a>
+      <!--
+        語言切換（分段按鈕）。每個按鈕的 data-lang 寫著語言代碼：zh = 中文、en = 英文。
+        app.js 會監聽點擊：按下後切換語言、把選擇存起來（下次開啟仍記得），再重畫整個畫面；
+        目前選中的那顆按鈕會被加上 "on" 樣式（反白顯示）。
+      -->
       <div class="seg" role="group" aria-label="Language">
         <button type="button" data-lang="zh">中文</button>
         <button type="button" data-lang="en">EN</button>
       </div>
     </div>
   </header>
+  <!--
+    主要內容區：一開始是空的。
+    app.js 會依照網址的 # 片段（例如 #intro 首頁、#prep 準備頁）決定要顯示哪個畫面，
+    把對應的 HTML 產生出來放進這裡。
+  -->
   <main id="app"></main>
+  <!--
+    載入整個網站的主程式 app.js。
+    放在 <body> 最後面，是為了讓上面的 HTML 元素都先建立好，app.js 執行時才找得到它們。
+  -->
   <script src="app.js"></script>
 </body>
 </html>
