@@ -123,13 +123,13 @@
       micFail: "無法使用麥克風，請檢查瀏覽器權限；也可以直接打字作答。", followLabel: "第 {n} 題・追問",
       ivEnd: "今天的面試就到這裡，謝謝你。", ended: "面試結束，辛苦了！", toReport: "看回饋報告",
       aiLoading: "AI 正在依你的回答評分、寫逐題回饋，大約 10 到 30 秒…", aiFail: "AI 回饋暫時無法產生（{r}），下面顯示的是範例。",
-      realNoteAi: "心率、表情與音樂是這次練習的實際量測；總分與逐題回饋由 AI 依你的回答產生。", shortNoteAi: "這次練習不到 30 秒，下面的心率與表情圖是範例；總分與逐題回饋由 AI 依你的回答產生。", fuOnce: "・追問 1 次", noAnswers: "這次沒有作答紀錄，下面的逐題回饋是範例。",
+      realNoteAi: "心率、表情與音樂是這次練習的實際量測；總分與逐題回饋由 AI 依你的回答產生。", shortNoteAi: "這次練習不到 30 秒，心率與表情的資料不夠畫圖；總分與逐題回饋由 AI 依你的回答產生。", fuOnce: "・追問 1 次", noAnswers: "這次沒有作答紀錄，所以沒有逐題回饋。", noAnsHead: "這次沒有回答任何題目，所以沒有總分。至少回答一題，AI 才會依你的回答評分並給建議。", noChart: "這次練習不到 30 秒，心率與表情的資料不夠畫成圖。",
       reportSubI: "模擬面試", reportSubP: "課堂報告", sep: "・",
       chartExpr: "表情緊繃程度", chartExprSub: "負面表情比例 %・虛線是暖身時（表情辨識 CNN）",
       chartHrSubReal: "bpm・虛線是等候室的平靜心率", chartEmpty: "這段時間沒有可靠的讀數",
       exprAltReal: "表情緊繃程度折線圖（這次練習的實測資料）", hrAltReal: "心率折線圖（這次練習的實測資料）",
       legendRelax: "音樂・放鬆模式", legendFocus: "音樂・專注模式",
-      realNote: "心率、表情與音樂紀錄是這次練習的實際量測，只存在這個瀏覽器分頁，不會上傳。總分與逐題回饋要等 AI 評分串接後才會是你的結果，目前仍是範例。",
+      realNote: "心率、表情與音樂紀錄是這次練習的實際量測，只存在這個瀏覽器分頁，不會上傳。",
       realStats: { avgHr: "平均心率", peakHr: "最高心率", tense: "表情緊繃時間", music: "背景音樂" },
       stBase: "bpm・等候室 {b}", stNoBase: "bpm・沒有量到平靜心率", stAt: "bpm・{at}", stTenseSub: "和暖身時的表情比較（CNN）",
       stMusicSub: "放鬆 {r}・專注 {f}", stNoMusic: "這次沒有播放", stNone: "—",
@@ -267,13 +267,13 @@
       micFail: "Couldn’t use the microphone. Check browser permissions, or type your answer.", followLabel: "Question {n} · Follow-up",
       ivEnd: "That’s all for today’s interview. Thank you.", ended: "Interview finished. Well done!", toReport: "See feedback report",
       aiLoading: "The AI is scoring your answers and writing feedback, about 10 to 30 seconds…", aiFail: "AI feedback isn’t available right now ({r}). A sample is shown below.",
-      realNoteAi: "Heart rate, expression, and music are measured from this session; the score and per-question feedback are written by the AI from your answers.", shortNoteAi: "This session was under 30 seconds, so the heart-rate and expression charts below are samples; the score and per-question feedback are written by the AI from your answers.", fuOnce: " · 1 follow-up", noAnswers: "No answers were recorded this time, so the per-question feedback below is a sample.",
+      realNoteAi: "Heart rate, expression, and music are measured from this session; the score and per-question feedback are written by the AI from your answers.", shortNoteAi: "This session was under 30 seconds, so there is not enough heart-rate and expression data for charts; the score and per-question feedback are written by the AI from your answers.", fuOnce: " · 1 follow-up", noAnswers: "No answers were recorded this time, so there is no per-question feedback.", noAnsHead: "You did not answer any question this time, so there is no score. Answer at least one question and the AI will score it and give suggestions.", noChart: "This session was under 30 seconds, so there is not enough heart-rate and expression data to draw charts.",
       reportSubI: "Mock interview", reportSubP: "Class presentation", sep: " · ",
       chartExpr: "Facial tension", chartExprSub: "Share of negative expressions, % · dashed line is your warm-up (expression CNN)",
       chartHrSubReal: "bpm · dashed line is your waiting-room resting rate", chartEmpty: "No reliable readings in this period",
       exprAltReal: "Line chart of facial tension (measured in this session)", hrAltReal: "Line chart of heart rate (measured in this session)",
       legendRelax: "Music · relax mode", legendFocus: "Music · focus mode",
-      realNote: "Heart rate, expression, and music are measured from this session and kept only in this browser tab. The overall score and per-question feedback are still samples until AI scoring is connected.",
+      realNote: "Heart rate, expression, and music are measured from this session and kept only in this browser tab.",
       realStats: { avgHr: "Avg. heart rate", peakHr: "Peak heart rate", tense: "Time looking tense", music: "Background music" },
       stBase: "bpm · resting {b}", stNoBase: "bpm · no resting rate", stAt: "bpm · {at}", stTenseSub: "Expression vs. your warm-up (CNN)",
       stMusicSub: "Relax {r} · Focus {f}", stNoMusic: "Not played this time", stNone: "—",
@@ -1329,44 +1329,54 @@
 
   // A recorded run (this tab) is shown when there is one; "#report?sample" always shows the sample.
   function viewReport() {
-    const real = location.hash.includes("sample") ? null : realModel(lastRun());
+    const isSample = location.hash.includes("sample");
+    const real = isSample ? null : realModel(lastRun());
     const M = real || sampleModel();
     const ai = aiReport(M);
     const aiOk = ai && ai.status === "ok";
-    const qrows = aiOk ? aiRows(ai.data) : t.qs;
+    // Sample content appears only on "#report?sample". A practice run without answers gets no score or
+    // feedback, and a run too short to measure gets no charts, instead of sample numbers that look real.
+    const empty = !isSample && !ai;
+    const showCharts = isSample || !!real;
+    const qrows = aiOk ? aiRows(ai.data) : empty ? [] : t.qs;
     if (state.sel >= qrows.length) state.sel = 0;
     const q = qrows[state.sel];
     const score = aiOk ? ai.data.total : 7.4;
-    const aiNote = !ai ? (real ? `<p class="note">${esc(t.noAnswers)}</p>` : "")
+    const loading = ai && ai.status === "loading";
+    const scoreTxt = loading ? "…" : aiOk || isSample ? score : "—";
+    const aiNote = !ai ? (empty ? `<p class="note">${esc(t.noAnswers)}</p>` : "")
       : ai.status === "loading" ? `<p class="note" role="status">${esc(t.aiLoading)}</p>`
       : ai.status === "fail" ? `<p class="note" role="status">${esc(t.aiFail.replace("{r}", ai.reason))}</p>` : "";
     RM = M; RCH = chartDefs(M); cur = -1;
     const rows = Array.from({ length: M.n }, (_, i) => `<tr><td>${fmt(i * M.stepSec)}</td><td>${esc(stageLabel(M, i))}</td><td>${cellText(RCH[0], i)}</td><td>${cellText(RCH[1], i)}</td></tr>`).join("");
     const used = [1, 2].filter((m) => M.modes.includes(m));
     const legend = used.length ? `<div class="ch-legend">${used.map((m) => `<span><i class="${m === 1 ? "relax" : "focus"}"></i>${esc(m === 1 ? t.legendRelax : t.legendFocus)}</span>`).join("")}</div>` : "";
-    const tiles = real ? realStats(M).map(([s, meta]) => statTile(s, meta)) : t.stats.map((s, i) => statTile(s, STAT_META[i]));
+    const tiles = real ? realStats(M).map(([s, meta]) => statTile(s, meta)) : isSample ? t.stats.map((s, i) => statTile(s, STAT_META[i])) : [];
+    const summary = aiOk ? `<p class="summary">${esc(ai.data.summary)}</p><p class="note">${esc(real ? t.realNoteAi : t.shortNoteAi)}</p>`
+      : isSample ? `<p class="summary">${esc(t.summary)}</p>`
+      : (empty ? `<p class="summary">${esc(t.noAnsHead)}</p>` : "") + (real ? `<p class="note">${esc(t.realNote)}</p>` : "");
     return `
     <div class="wrap stack report" style="gap:24px">
       <div class="page-head">
-        <div><h1 class="page-title">${esc(t.reportHead)}</h1><span class="muted" style="font-size:14px">${esc(real ? runTitle(M.run) : t.reportSub)}</span></div>
+        <div><h1 class="page-title">${esc(t.reportHead)}</h1><span class="muted" style="font-size:14px">${esc(real ? runTitle(M.run) : isSample ? t.reportSub : "")}</span></div>
         <a class="btn primary small" href="#setup">${esc(t.again)}</a>
       </div>
       <section class="card verdict">
-        <div class="gauge" role="img" aria-label="${esc(aiOk ? t.total + " " + score + " / 10" : t.scoreAria)}">
-          ${gaugeSvg(ai && ai.status === "loading" ? 0 : score)}
+        <div class="gauge" role="img" aria-label="${esc(isSample ? t.scoreAria : t.total + " " + scoreTxt + " / 10")}">
+          ${gaugeSvg(aiOk || isSample ? score : 0)}
           <div class="gauge-c" aria-hidden="true">
-            <div><span class="n">${ai && ai.status === "loading" ? "…" : score}</span><span class="of">/10</span></div>
+            <div><span class="n">${scoreTxt}</span><span class="of">/10</span></div>
             <span class="muted">${esc(t.total)}</span>
-            ${aiOk ? "" : `<span class="delta">${esc(t.delta)}</span>`}
+            ${isSample ? `<span class="delta">${esc(t.delta)}</span>` : ""}
           </div>
         </div>
         <div class="stack" style="flex:1 1 420px;min-width:0;gap:18px">
-          ${aiOk ? `<p class="summary">${esc(ai.data.summary)}</p><p class="note">${esc(real ? t.realNoteAi : t.shortNoteAi)}</p>`
-            : real ? `<p class="note">${esc(t.realNote)}</p>` : `<p class="summary">${esc(t.summary)}</p>`}
-          <div class="grid4">${tiles.join("")}</div>
+          ${summary}
+          ${tiles.length ? `<div class="grid4">${tiles.join("")}</div>` : ""}
         </div>
       </section>
 
+      ${!showCharts ? `<section class="card stack" style="gap:8px"><h2 style="font-size:18px">${esc(t.curveTitle)}</h2><p class="note">${esc(t.noChart)}</p></section>` : `
       <section class="card stack" style="gap:18px">
         <div class="stack" style="gap:4px"><h2 style="font-size:18px">${esc(t.curveTitle)}</h2><p class="note">${esc(t.chartHint)}</p></div>
         <div class="ch-pair">${RCH.map(chartCard).join("")}</div>
@@ -1381,12 +1391,12 @@
         </details>
       </section>
 
-      ${mixSection(M)}
+      ${mixSection(M)}`}
 
       <section class="stack" style="gap:12px">
         <h2 style="font-size:18px">${esc(t.perQ)}</h2>
         ${aiNote}
-        <div class="row" style="gap:20px">
+        ${!q ? "" : `<div class="row" style="gap:20px">
           <div class="stack" style="flex:1 1 300px;min-width:0;gap:8px">
             ${qrows.map((x, i) => `<button type="button" class="qbtn ${i === state.sel ? "on" : ""}" data-action="sel" data-value="${i}" aria-pressed="${i === state.sel}"><span class="qbtn-l"><span class="muted" style="display:block">${esc(x[0])}</span><span style="font-weight:600">${esc(x[1])}</span><span class="qbar" aria-hidden="true"><i style="width:${Number(x[2]) * 10}%"></i></span></span><b>${esc(x[2])}</b></button>`).join("")}
           </div>
@@ -1399,7 +1409,7 @@
             <div class="stack" style="gap:6px"><h4 class="h-blue" style="margin:0">${esc(t.better)}</h4><p class="box blue" style="margin:0;line-height:1.8">${esc(q[7])}</p><span class="muted" style="font-size:12px">${esc(t.fillNote)}</span></div>
             <div class="chips">${q[8].map((c) => `<span class="chip">${esc(c)}</span>`).join("")}</div>
           </div>
-        </div>
+        </div>`}
       </section>
     </div>`;
   }
