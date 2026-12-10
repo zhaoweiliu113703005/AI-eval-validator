@@ -1,12 +1,59 @@
-/* AI 臨場教練 — front end: camera analysis (heart rate, expression, face direction) and speech-to-text run in the browser;
-   questions, follow-ups and feedback come from the AI via the Cloudflare Worker in worker/ */
+/* AI 臨場教練 — 網站前端（負責人：劉昭緯）
+   鏡頭分析（心率、表情、臉部朝向）和語音轉文字都在使用者的瀏覽器裡執行；
+   題目、追問與回饋則由 AI 產生，透過 worker/ 資料夾裡的 Cloudflare Worker（一個放在雲端的小型後端程式）取得。
+
+   ===== 這個檔案在做什麼 =====
+   整個網站的畫面與互動都寫在這一個檔案裡。index.html 只放一個空的容器，
+   這支程式會依網址的 # 後面那段（例如 #setup）決定要畫出哪一頁，這叫做「路由（routing）」。
+   全部程式包在一個「立即執行的函式（IIFE）」裡：(function () { ... })();
+   這樣裡面的變數不會跑到全域，也不會和別的檔案互相干擾。
+
+   ===== 頁面（路由）=====
+   #intro      首頁：介紹網站功能，有「開始練習」和「看範例報告」按鈕
+   #setup      設定頁：選模式（模擬面試／課堂報告）、填職缺與履歷、上傳檔案
+   #prep       準備頁：等 AI 出題、量 30 秒平靜心率、下載語音辨識模型
+   #interview  面試頁：暖身問名字 → 逐題作答（送到 /api/answer）→ 必要時追問
+   #present    報告頁：暖身問組別 → 完整報告（即時逐字稿）→ 教授依內容提問
+   #report     回饋報告頁：圖表、統計數字、AI 逐題回饋（/api/report），失敗可重試
+
+   ===== 檔案內的段落（由上到下）=====
+    1. 文字（I18N）：中文 zh、英文 en 兩套介面文字
+    2. 狀態（state）：整個網站共用的資料，和幾個小工具函式
+    3. 共用元件：假人臉 SVG、鏡頭區塊
+    4. AI 面試官頭像：預先產生的表情圖片疊在一起，切換顯示
+    5. 後端題目與準備頁：建立練習、向 /api/start 拿題目、準備頁畫面
+    6. 畫面（views）：首頁動畫與首頁
+    7. 檔案附件：讀 PDF（pdf.js）、Word / PowerPoint（解壓縮 docx / pptx）成文字
+    8. 設定頁、面試頁、報告模式頁的畫面
+    9. 報告資料：範例資料、錄下這次練習、把資料整理成報告模型
+   10. 表情 vs 心率每 30 秒的交叉比對
+   11. 報告頁：儀表、統計卡、折線圖、AI 回饋
+   12. 頂端列與 render()（畫出目前頁面）、換頁時的處理
+   13. 鏡頭
+   14. 表情分析：MediaPipe 找臉 + 我們自己訓練的 CNN（用 onnxruntime-web 在瀏覽器執行）
+   15. 心率（rPPG）與閉環音樂：使用 rppg/coach.js（隊友的系統）
+   16. 語速與贅字統計
+   17. 語音轉文字：stt/stt-worker.js 裡的 sherpa-onnx 模型
+   18. 作答流程：聆聽 →「完成作答」→ /api/answer → 面試官說話 → 再聆聽
+   19. 報告模式流程：報告 → 教授提問 → 作答
+   20. 暖身：問名字／組別，從回答中猜出名字或組號
+   21. 逐字稿與作答區塊
+   22. 文字轉語音（瀏覽器內建的語音合成）
+   23. 事件處理：點擊、輸入、拖放檔案、換頁、啟動 */
 (function () {
   "use strict";
 
-  // ---------- text ----------
+  // ==================== 1. 文字（I18N）====================
+  // I18N 是「國際化（internationalization）」的縮寫。
+  // 這裡存放所有畫面上的文字：zh 是繁體中文、en 是英文，兩邊的屬性名稱要一模一樣，
+  // 程式用 t.xxx 取出目前語言的文字（t 在下面的 state 段落設定）。
+  // 文字中的 {n}、{name} 等是「佔位符」，程式會用 .replace() 換成實際的數字或名字。
   const I18N = {
+    // ----- 繁體中文 -----
     zh: {
+      // 頂端列：網站名稱與「首頁」按鈕
       brand: "AI 臨場教練", home: "首頁",
+      // 首頁（#intro）：大標題、介紹文字、範例報告預覽卡片、五個功能說明卡片
       heroKicker: ["模擬面試", "課堂報告", "即時回饋"],
       heroTitle: ["上場之前，", "先在這裡練一次。"],
       introBody: "AI 扮演面試官或台下聽眾，依你的履歷或報告內容提問；同時在瀏覽器裡分析表情、臉部朝向、心率與語速，結束後給你逐題回饋。",
@@ -22,12 +69,14 @@
         ["放鬆一下", "偵測到你很緊張時，可以選擇一邊回答、一邊播放依心率自動調整的音樂與雙耳節拍。"],
         ["中英文都能練", "提問和追問用你選的練習語言，回饋報告跟著網頁的語言，中文、英文都可以。"]
       ],
+      // 設定頁（#setup）：標題、步驟 1 選模式、步驟 2 填練習內容
       title: "設定這次練習",
       lede: "選擇模式、貼上職缺與履歷，就可以開始。",
       step1: "1　選擇練習模式", interview: "模擬面試", interviewDesc: "AI 面試官依你的履歷出題，回答不夠具體會追問。",
       present: "課堂報告", presentDesc: "完整講完你的報告，AI 全程不打斷，結束後再提問。",
       step2: "2　練習內容", track: "應徵領域", job: "應徵職缺", otherJob: "其他（依職缺說明出題）",
-      // Each track: [name, jobs]. Keep the same order and length in zh and en so the selection survives a language switch.
+      // 應徵領域清單：每一個領域的格式是 [領域名稱, 職缺清單]。
+      // zh 和 en 的順序與數量必須完全相同，因為程式記的是「第幾個」，這樣切換語言後原本的選擇才不會跑掉。
       tracks: [
         ["金融", ["投資銀行部暑期實習", "商業銀行儲備幹部實習", "投信研究部實習", "金融科技新創 BD 實習", "會計師事務所財務顧問實習"]],
         ["企管／顧問／行銷", ["管理顧問實習", "行銷企劃實習", "儲備幹部（MA）", "產品經理實習"]],
@@ -36,28 +85,39 @@
         ["公共政策／國際組織", ["政策分析實習", "智庫研究助理", "國際組織實習", "公共事務實習"]],
         ["國際商務", ["跨國企業業務實習", "國際行銷實習", "供應鏈管理實習", "海外市場拓展實習"]]
       ],
+      // 設定頁：職缺說明欄位（jdPh 的 Ph 是 placeholder，輸入框裡淡淡的提示文字）
       jd: "職缺說明（選填）", jdPh: "貼上職缺的工作內容、條件要求與加分條件。",
       jdHint: "貼了之後，AI 會挑出這個職缺最重視的能力來出題與評分；沒貼就依領域和職缺名稱出題。",
+      // 設定頁右側摘要欄：練習模式、分析項目、準備清單
       modeLabel: "練習模式", modeShortI: "依履歷出題，回答不具體會追問", modeShortP: "完整講完報告，AI 再依內容提問",
       analysis: "分析項目", ready: "準備清單", readyCam: "鏡頭與麥克風：開始後會請你允許", readyPhones: "請戴耳機：放鬆音樂和面試官的聲音才不會被麥克風收進去", readyYes: "已提供", readyNo: "尚未提供",
+      // 上傳檔案（職缺說明／履歷）的按鈕、說明與錯誤訊息
       uploadFile: "上傳檔案", fileTypes: "PDF、Word（.docx）、TXT、MD・最大 10MB・也可以拖曳到上方；檔案的文字會放進文字框",
       fileSent: "已把檔案的文字放進上面的文字框，AI 讀的就是這段，可以再修改。", fileReading: "正在讀取檔案的文字…", errNoText: "讀不到這個檔案的文字（可能是掃描檔或圖片），請直接把文字貼上。", removeFile: "移除檔案",
       errType: "只支援 PDF、Word（.docx）、TXT、Markdown（.md）。舊版 .doc 請先另存成 .docx；圖片請改貼文字。", errBig: "檔案超過 10 MB。",
+      // 履歷欄位
       resume: "你的履歷", resumePh: "貼上學歷、實習、社團、競賽經歷，面試官會從這裡挑題目深入追問。",
+      // 課堂報告模式的設定：課程主題、上傳簡報、報告後提問數、練習語言
       course: "課程與報告主題", coursePh: "例：深度學習概論／期中專題報告", upload: "上傳簡報", uploadHint: "支援 .pptx、.pdf，AI 會參考投影片的文字提問", slidesReading: "正在讀取投影片的文字…", slidesRead: "{name}：已讀出 {n} 頁的文字，AI 提問時會參考", slidesFail: "讀不到這份簡報的文字（可能是圖片或掃描檔），AI 會只依你的口頭報告提問。",
       qcount: "報告後提問數", speakLang: "練習語言",
+      // 設定頁步驟 3：分析項目、放鬆音樂選項、隱私說明
       step3: "3　分析項目", relaxOpt: "偵測到我很緊張時，提示我可以一邊回答、一邊播放依心率調整的音樂（需戴耳機）",
       privacy: "鏡頭畫面和聲音只在你的瀏覽器裡分析，不會上傳。送給 AI 的只有文字和數字：履歷、職缺說明、作答逐字稿，以及心率與表情的統計數字（用來出題、評分與調整音樂）。",
+      // 開始按鈕文字與題號格式
       startI: "開始模擬面試", startP: "開始報告練習", starting: "正在準備題目…", qLabel: "第 {n} 題",
+      // 四種感測（分析）項目：[名稱, 使用的技術]
       sensors: [["表情辨識", "自訓練 CNN"], ["臉部朝向", "MediaPipe 臉部偵測"], ["心率偵測", "rPPG，只用鏡頭"], ["語音辨識", "即時逐字稿、語速、贅字"]],
       on: "已開啟",
+      // 面試頁（#interview）：結束按鈕、題目進度、面試官名稱與狀態、鏡頭相關文字
       end: "結束並看報告",
       steps: ["自我介紹", "應徵動機", "行為題", "專業知識", "履歷深入"],
       ivName: "AI 面試官", ivListen: "聆聽中", ivSpeak: "說話中",
       local: "影像只在本機分析", hrTag: "臉部區域：心率偵測", recording: "作答中", camOn: "開啟鏡頭", camOff: "關閉鏡頭", camFail: "無法開啟鏡頭，請檢查瀏覽器權限。",
+      // 面試頁預設顯示用的範例追問題目，以及逐字稿、停止作答等按鈕
       followTag: "第 3 題・追問", question: "你提到期限很趕，最後的結果是什麼？你怎麼知道這個做法有效？",
       liveTx: "即時逐字稿",
       stop: "停止作答", repeat: "再唸一次題目",
+      // 偵測到緊張時跳出的提示框，和閉環音樂播放卡片的文字
       alertTitle: "你好像有點緊張", alertBody: "你的表情和心率看起來比在等候室時緊繃。要不要一邊回答，一邊在背景播放依心率調整的音樂？",
       listen: "播放放鬆音樂", keepGoing: "不用了",
       alertBodyHr: "心率比在等候室時高出約 {pct}%。要不要一邊回答，一邊在背景播放音樂？音樂會依你的心率自動調整。",
@@ -65,21 +125,27 @@
       musicMode: "模式", modeRelax: "放鬆", modeFocus: "專注", beat: "雙耳節拍", musicSrc: "音樂",
       musicSrcs: { connecting: "連線 AI 即時音樂中…", ai: "AI 即時生成（Lyria）", test: "測試音源", stems: "預先生成的 AI 音樂", library: "AI 音樂庫", offline: "程式合成音樂" },
       musicFail: "音樂無法播放，請再試一次。",
+      // 等候室：開始前量平靜心率時的文字
       restTitle: "等候室", restBody: "面試官馬上就來。請自然坐好、看著鏡頭、頭部不要動，正在量你平靜時的心率。",
       restLeft: "還剩 {n} 秒", restMore: "訊號還不夠，再量一下（最多 60 秒）", restFace: "找不到臉，請面向鏡頭", restSkip: "跳過，直接開始",
+      // 暖身對話：面試模式問名字（I），報告模式問組別（P）；不計分
       warmTag: "暖身", warmAskI: "你好，我是今天的面試官。開始之前，先請問怎麼稱呼你？", warmReplyI: "好的，{name}你好，很高興認識你。我們開始吧。",
       warmReplyNoName: "好的，很高興認識你。我們開始吧。", warmAskP: "好，請問你們是第幾組？", warmReplyP: "好，第 {n} 組，請開始報告。", warmReplyPNo: "好，請開始報告。",
+      // 準備頁（#prep）：AI 出題、平靜心率、語音辨識模型下載三項進度
       prepTitle: "題目準備中", prepSub: "AI 正在依你的職缺和履歷出題；同時量 30 秒平靜心率，作為之後判斷緊張的基準。兩件都完成就會自動開始面試。",
       prepQ: "AI 出題", prepQWait: "出題中…", prepQDone: "已出好 {n} 題", prepQSample: "AI 暫時無法出題，先用 {n} 題範例題目",
       prepHr: "平靜心率（約 30 秒）", prepCam: "開啟鏡頭中…", prepHrDone: "完成・{b} bpm", prepHrNone: "沒有量到，面試中仍會即時顯示心率",
       prepStt: "語音辨識模型", prepSttWait: "下載中 {p}%（第一次約 200 MB）", prepSttDone: "已就緒", prepSttFail: "無法使用，面試時改用打字作答",
       prepTip: "請自然坐好、臉在畫面中、頭部不要動，慢慢呼吸。", prepSkip: "跳過心率量測", prepBack: "返回設定", prepWaitQ: "心率量好了，題目還在準備，好了會自動開始。",
+      // 心率小卡的說明文字（bpm = 每分鐘心跳次數），以及音樂播放卡片的音量、停止按鈕
       hrRest: "量測中", hrCalm: "bpm・平靜時 {b}", hrWeak: "訊號不足，請靠近鏡頭、光線充足", hrNoBase: "bpm・沒有量到平靜心率",
       musicElapsed: "已播放", volume: "音量", stopMusic: "停止音樂",
+      // 面試頁右側「即時分析」面板：四個小卡 [名稱, 數值, 說明, 進度條百分比]，以及表情模型的狀態文字
       liveTitle: "即時分析", tension: "綜合緊張程度", high: "偏高", tensionNote: "綜合表情與心率，和你在等候室時的狀態比較",
       metrics: [["臉部朝向", "—", "臉正對鏡頭的時間", 0], ["表情", "—", "表情辨識 CNN", 0], ["心率", "—", "bpm", 0], ["語速", "—", "開始說話後計算", 0]],
       expr: { loading: "載入表情模型中…", fail: "表情模型載入失敗", noFace: "找不到臉，請面向鏡頭", warm: "暖身中，建立基準", levels: ["放鬆", "略緊繃", "緊繃"],
         names: { angry: "生氣", disgust: "厭惡", fear: "害怕", happy: "開心", neutral: "中性", sad: "難過", surprise: "驚訝", contempt: "輕蔑" } },
+      // 課堂報告頁（#present）：兩個階段名稱、範例投影片、聆聽提示、範例問題、即時指標
       presentSub: "課堂報告模式",
       phase1: "報告中", phase2: "AI 提問",
       slideNo: "投影片 4 / 12", slideTitle: "系統架構：哪些是我們自己訓練的模型", slideBody: "表情辨識與語音情緒兩個 CNN 自行訓練，Gemini、Whisper、MediaPipe 則串接現成模型。",
@@ -89,6 +155,7 @@
       qa: [["問題 1", "你們這份報告最核心的結論是什麼？支持它的證據是什麼？"], ["問題 2", "你們的資料或案例是怎麼挑選的？可能有什麼偏誤？"], ["問題 3", "如果再多一個月，你們會怎麼改進這份研究？"], ["問題 4", "這個結果可以推廣到其他情境嗎？有什麼限制？"]],
       pMetrics: [["眼神接觸", "—"], ["表情", "—"], ["語速", "—"], ["心率", "—"]],
       pNote: "眼神接觸以臉是否正對鏡頭估計；語速來自即時逐字稿。",
+      // 回饋報告頁（#report）：標題、總分，以及「範例報告」用的假資料（摘要、統計、圖表說明）
       reportHead: "回饋報告", reportSub: "投資銀行部暑期實習・模擬面試", again: "再練一次",
       total: "總分", sampleBadge: "範例報告",
       summary: "內容有具體經驗，結構清楚；主要可以加強的是講出結果與數字，以及第 3 題開始的緊張感。",
@@ -104,8 +171,11 @@
       hrAlt: "心率折線圖：第 3 題升到最高 98 bpm，開始播放放鬆音樂後，第 4 題降到 86 bpm",
       tableShow: "查看資料表", tblTime: "時間", tblPhase: "階段",
       curveNote: "第 3 題（行為題）被追問時緊張程度最高，心率升到 98 bpm；開始在背景播放放鬆音樂後，心率在第 4 題降到 86 bpm，之後維持穩定。",
+      // 逐題回饋區塊的標題文字
       perQ: "逐題回饋", good: "做得好的地方", fix: "可以改進", youSaid: "你說的原句", better: "改進版本參考",
       fillNote: "〔請填入〕的部分請換成你自己的真實經驗，系統不會替你編造數字。",
+      // 範例報告的五題逐題回饋，每一題的格式：
+      // [標題, 主題, 分數, 題目, 做得好的地方, 你說的原句, 可以改進, 改進版本參考, 標籤清單]
       qs: [
         ["第 1 題・自我介紹", "自我介紹", "7.8", "請簡單自我介紹。", "開場先講學校科系與想應徵的方向，條理清楚，時間控制得宜。", "我平常也滿喜歡投資的", "「喜歡投資」太籠統，可以換成一段具體經驗，讓面試官記得你。", "我在大二開始〔請填入：具體的投資或研究經驗〕，這讓我對〔請填入：產業或主題〕特別感興趣。", ["結構清楚", "可再具體"]],
         ["第 2 題・應徵動機", "為什麼選投資銀行", "7.2", "為什麼想走投資銀行？為什麼是我們？", "有提到喜歡高強度的團隊工作，也連結到過去的社團經驗。", "因為貴公司很有名", "沒有說明你對這間公司做過什麼研究，理由太容易套用到任何公司。", "我注意到貴公司近年在〔請填入：具體交易或業務〕的表現，這和我在〔請填入：經歷〕培養的能力相符。", ["缺少公司研究"]],
@@ -113,19 +183,24 @@
         ["第 4 題・財金專業", "三表連動", "7.5", "折舊增加 10 元，三張財務報表會怎麼變？", "正確說出淨利下降與現金流量表加回折舊，觀念正確。", "現金應該也會減少吧", "忽略了稅盾效果：折舊增加會讓所得稅減少，現金其實是增加的。", "淨利減少〔稅後金額〕，但折舊是非現金費用要加回，加上稅盾，現金反而增加〔折舊 × 稅率〕。", ["觀念大致正確", "漏掉稅盾"]],
         ["第 5 題・履歷深入", "個案競賽的貢獻", "7.9", "你在個案競賽中的具體貢獻是什麼？", "清楚說出自己負責財務模型，以及團隊最後的名次。", "我主要是幫忙做一些分析", "「幫忙」會讓貢獻聽起來很小，可以直接說明你負責的部分與成果。", "我負責建立〔請填入：模型或分析名稱〕，找出〔請填入：關鍵發現〕，成為我們提案的核心論點。", ["有成果", "用詞可更主動"]]
       ],
+      // 等級名稱、語速單位與名稱、各統計卡的說明（面試頁和報告頁共用）
       levelNames: ["低", "中", "偏高"], paceUnit: "字/分", paceNames: ["偏慢", "適中", "偏快"], eyeSub: "臉正對鏡頭的時間", paceSub: "這一題的語速",
       stEye: "臉正對鏡頭", stEyeSub: "臉正對鏡頭的時間（估計）", stPace: "平均語速", stFill: "贅字", stFillSub: "最多：{w}", stNoSpeech: "沒有作答紀錄",
+      // 課堂報告的實際流程文字：逐字稿、教授出題、結束語
       presHint: "請在另一個視窗播放簡報，這裡會即時把你講的話轉成文字；講完後教授會依內容提問。", presTx: "報告逐字稿",
       presDone: "我講完了，開始提問", presMaking: "教授正在看你的報告內容出題…", qaTitleN: "教授根據你的報告提出 {n} 個問題", presNoTalk: "還沒有聽到報告內容，請先講一段再結束。",
       presEnd: "問題就到這裡，謝謝你的報告。", profName: "AI 教授",
+      // 作答流程：按鈕、狀態提示、語音辨識與麥克風的訊息、面試結束
       ansStart: "開始作答", ansDone: "完成作答", ansThinking: "面試官思考中…", ansSpeaking: "面試官說話中…",
       ansListening: "聆聽中：說完請按「完成作答」", ansEmpty: "沒有聽到回答，請再說一次。", txIdle: "面試官唸完題目後會開始聆聽，你說的話會即時出現在這裡。",
       sttLoading: "語音辨識模型下載中 {p}%（第一次約 200 MB，之後瀏覽器會記住）。下載完成前可以先打字作答。", sttFail: "語音辨識無法使用，請直接打字作答。", micLevel: "麥克風音量", typePh: "在這裡輸入你的回答",
       micFail: "無法使用麥克風，請檢查瀏覽器權限；也可以直接打字作答。", followLabel: "第 {n} 題・追問",
       ivEnd: "今天的面試就到這裡，謝謝你。", ended: "面試結束，辛苦了！", toReport: "看回饋報告",
+      // 真實報告：AI 回饋載入中／失敗／重試，以及沒有作答時的說明
       aiLoading: "AI 正在依你的回答評分、寫逐題回饋，大約 10 到 30 秒…", aiFail: "AI 回饋暫時無法產生（{r}），可能是 AI 服務太忙。請等幾秒再按「重新產生」。", aiRetry: "重新產生",
       realNoteAi: "心率、表情與音樂是這次練習的實際量測；總分與逐題回饋由 AI 依你的回答產生。", shortNoteAi: "這次練習不到 30 秒，心率與表情的資料不夠畫圖；總分與逐題回饋由 AI 依你的回答產生。", fuOnce: "・追問 1 次", noAnswers: "這次沒有作答紀錄，所以沒有逐題回饋。", noAnsHead: "這次沒有回答任何題目，所以沒有總分。至少回答一題，AI 才會依你的回答評分並給建議。", noChart: "這次練習不到 30 秒，心率與表情的資料不夠畫成圖。",
       reportSubI: "模擬面試", reportSubP: "課堂報告", sep: "・",
+      // 真實報告的圖表、圖例、統計卡與心率說明文字
       chartExpr: "表情緊繃程度", chartExprSub: "負面表情比例 %・虛線是暖身時（表情辨識 CNN）",
       chartHrSubReal: "bpm・虛線是等候室的平靜心率", chartEmpty: "這段時間沒有可靠的讀數",
       exprAltReal: "表情緊繃程度折線圖（這次練習的實測資料）", hrAltReal: "心率折線圖（這次練習的實測資料）",
@@ -136,6 +211,7 @@
       stMusicSub: "放鬆 {r}・專注 {f}", stNoMusic: "這次沒有播放", stNone: "—",
       realCurve: "心率最高 {peak} bpm，出現在 {at}；等候室的平靜心率是 {base} bpm。", realCurveNoBase: "心率最高 {peak} bpm，出現在 {at}。",
       musicCurve: "背景音樂共播放 {m}，色帶標出放鬆與專注模式的時段。",
+      // 「表情與心率交叉比對」區塊：說明、判斷標準、四種狀態 [名稱, 建議]
       mixTitle: "表情與心率交叉比對",
       mixIntro: "心率（rPPG）量的是身體內部的緊張，也是音樂閉環的依據；表情（自訓練 CNN）是面試官或聽眾看得到的樣子。每 30 秒比對一次，兩者不一致的時段最值得注意。",
       mixRule: "判斷標準：心率比平靜時高 10% 以上算「內心緊張」（和音樂閉環的門檻相同）；負面表情比例比暖身時高 8 個百分點以上算「看起來緊張」。",
@@ -148,8 +224,10 @@
       mixShare: "{p}% 的時間", mixMoments: "值得注意的時段", mixHr: "心率 {v}", mixFace: "負面表情 {v}", pp: " 個百分點",
       mixNone: "這次沒有同時量到足夠的心率與表情（需要開著鏡頭、完成等候室，並持續至少 1 分鐘），所以無法比對。",
       mixNoMoments: "沒有表情和心率明顯不一致的時段。",
+      // 頁尾的免責說明
       demo: "影像與聲音只在這台裝置分析；題目、追問與回饋由 AI 產生，僅供練習參考。"
     },
+    // ----- English：英文版，屬性與上面的 zh 一一對應（分組說明同上）-----
     en: {
       brand: "AI Practice Coach", home: "Home",
       heroKicker: ["Mock interviews", "Class presentations", "Live feedback"],
@@ -296,37 +374,56 @@
     }
   };
 
-  // ---------- state ----------
+  // ==================== 2. 狀態（state）====================
+  // state 是整個網站共用的「狀態」物件：目前語言、模式、表單內容、鏡頭串流等都存在這裡。
+  // 每次換頁或切換語言時，render() 會依照 state 重新畫出畫面，所以使用者填的資料不會不見。
   const state = {
+    // 介面語言："zh" 或 "en"，一開始從瀏覽器的 localStorage 讀取上次的選擇
     lang: loadLang(),
+    // 練習模式："interview"（模擬面試）或 "present"（課堂報告）
     mode: "interview",
-    panel: "none",        // alert | music | none
-    phase: "talk",        // talk | qa
+    panel: "none",        // 面試頁右側跳出的面板：alert（緊張提示）| music（音樂播放中）| none（沒有）
+    phase: "talk",        // 報告模式的階段：talk（報告中）| qa（教授提問）
+    // 範例報告中目前選到「第幾題」的逐題回饋（從 0 開始算，2 = 第 3 題）
     sel: 2,
-    volume: 60,           // closed-loop music volume 0–100 (the teammate's default master volume is 0.6)
-    session: null,        // { id, questions: [{ id, stage, text }], idx, mock } from /api/start; null = sample question
-    // Setup form values, kept here so re-rendering (mode / language switch) doesn't wipe what the user typed.
-    // These are what the backend /api/start call will need.
-    form: { track: 0, job: 0, jd: "", resume: "", speakLang: "", qcount: 3, relax: true, course: "" },  // speakLang "" = follow UI language (questions); the report follows the UI language
-    files: { jd: null, resume: null },  // { name, size, text } of an uploaded file whose text was added to the box
-    slides: null,                       // { name, pages, text } read from the uploaded slides (presentation mode)
+    volume: 60,           // 閉環音樂的音量 0–100（隊友系統預設的總音量是 0.6，也就是 60）
+    session: null,        // 這次練習的資料，來自 /api/start：{ id, questions: [{ id, stage, text }], idx 目前第幾題, mock 是否為範例題 }；null 代表還沒有，畫面顯示範例題目
+    // 設定頁的表單內容。放在 state 裡，重新畫面（切換模式／語言）時才不會把使用者打的字清掉。
+    // 這些就是呼叫後端 /api/start 時要送出的資料。
+    form: { track: 0, job: 0, jd: "", resume: "", speakLang: "", qcount: 3, relax: true, course: "" },  // track 領域、job 職缺（都是第幾個）；speakLang 為 "" 代表提問語言跟著介面語言；回饋報告一律跟著介面語言；qcount 報告後提問數；relax 是否提供放鬆音樂；course 課程主題
+    files: { jd: null, resume: null },  // 上傳的檔案資訊 { name 檔名, size 大小, text 文字 }，檔案文字已經放進對應的文字框
+    slides: null,                       // 從上傳的簡報讀出的 { name 檔名, pages 頁數, text 文字 }（課堂報告模式用）
+    // 鏡頭的影像串流（MediaStream 物件）；null 代表鏡頭沒開
     camStream: null,
+    // 開鏡頭失敗時設為 true，畫面會顯示錯誤訊息
     camError: false
   };
+  // t：目前語言的文字表，例如 t.brand 就是網站名稱。切換語言時會換成另一套。
   let t = I18N[state.lang];
+  // timerId：作答計時器（每秒加 1）的編號；seconds：已經過的秒數
   let timerId = null, seconds = 0;
+  // musicTick：音樂播放計時器的編號（0 代表沒有播放）；musicSec：音樂已播放的秒數
   let musicTick = 0, musicSec = 0;
 
+  // 讀取上次選的介面語言（存在瀏覽器的 localStorage，關掉網頁再開也記得）。
+  // 只有存的是 "en" 才用英文，其他情況（或讀取失敗，例如隱私模式）都用中文。
   function loadLang() {
     try { return localStorage.getItem("coach-lang") === "en" ? "en" : "zh"; } catch (e) { return "zh"; }
   }
-  function saveLang(v) { try { localStorage.setItem("coach-lang", v); } catch (e) { /* ignore */ } }
+  // 把使用者選的介面語言存進 localStorage；存失敗就忽略（不影響網站使用）。
+  function saveLang(v) { try { localStorage.setItem("coach-lang", v); } catch (e) { /* 忽略錯誤 */ } }
+  // $：用 id 找到網頁上的元素的簡寫，例如 $("timer") 等於 document.getElementById("timer")
   const $ = (id) => document.getElementById(id);
+  // esc：把文字中的 & < > " 換成 HTML 安全的寫法，避免使用者輸入的文字被當成 HTML 執行（防止 XSS 攻擊）
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // route：取得目前頁面名稱，也就是網址 # 後面、? 前面的那段；沒有的話就是首頁 "intro"
   const route = () => (location.hash.replace("#", "").split("?")[0] || "intro");
+  // fmt：把秒數轉成「分:秒」格式，例如 75 → "1:15"
   const fmt = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 
-  // ---------- shared pieces ----------
+  // ==================== 3. 共用元件 ====================
+  // 鏡頭還沒開時顯示的「假人臉」線條圖（SVG 向量圖）。
+  // small 為 true 時畫小一點的版本，而且不畫額頭那個代表心率偵測區域的長方形。
   const faceSvg = (small) => `
     <svg width="${small ? 110 : 220}" height="${small ? 130 : 260}" viewBox="0 0 220 260" fill="none" aria-hidden="true">
       <ellipse cx="110" cy="118" rx="70" ry="90" stroke="#6E6A9E" stroke-width="${small ? 3 : 2}" stroke-dasharray="4 6"/>
@@ -336,7 +433,12 @@
       ${small ? "" : '<rect x="70" y="58" width="80" height="22" rx="4" stroke="#E0A458" stroke-width="2"/>'}
     </svg>`;
 
+  // 產生「鏡頭畫面」區塊的 HTML 文字。
+  // small：是否為小尺寸版本；noRec：為 true 時不顯示左上角「作答中 + 計時」。
+  // 鏡頭有開（state.camStream 有值）就放 <video> 顯示影像，和 <canvas> 用來畫臉部框線；
+  // 沒開就顯示上面的假人臉圖。底部有開／關鏡頭按鈕；開鏡頭失敗時多顯示一行錯誤訊息。
   function camBlock(small, noRec) {
+    // live：鏡頭是否正在開啟（!! 是把值轉成 true / false）
     const live = !!state.camStream;
     return `
       <div class="cam ${small ? "small" : ""}">
@@ -349,22 +451,34 @@
       ${state.camError ? `<p class="note" role="alert">${esc(t.camFail)}</p>` : ""}`;
   }
 
-  // ---------- AI interviewer: pre-generated expression images stacked on top of each other ----------
-  // interviewers/<id>/ holds neutral / talk / blink / smile / read / glance (made once with Agnes img2img and
-  // checked by hand; nothing is generated while practising). interviewers/index.json lists what exists.
-  // neutral stays at the bottom; one other expression at a time is shown on top of it:
-  //   speaking -> mouth flaps between talk and neutral; idle -> blinks every 3.5-7 s; now and then a look down at
-  //   the resume (while the user answers) or at the laptop; smile after a good answer.
-  // One interviewer per field; the professor asks the questions in presentation mode. Each has a fixed voice.
+  // ==================== 4. AI 面試官頭像：預先產生的表情圖片疊在一起 ====================
+  // interviewers/<id>/ 資料夾裡放著 neutral（中性）/ talk（說話）/ blink（眨眼）/ smile（微笑）/
+  // read（低頭看履歷）/ glance（看筆電）幾張圖。這些圖是事先用 Agnes img2img（以圖生圖）做一次、
+  // 再人工檢查過的；練習進行時不會即時產生任何圖片。interviewers/index.json 列出每位面試官有哪些圖。
+  // neutral 一直放在最底層；上面一次只顯示另一種表情：
+  //   說話中 → 嘴巴在 talk 和 neutral 之間切換；閒置時 → 每 3.5–7 秒眨一次眼；偶爾低頭看履歷
+  //   （使用者回答時）或看筆電；回答得好之後會微笑。
+  // 每個應徵領域各有一位面試官；課堂報告模式則由「教授」提問。每一位都有固定的聲音（音高與語速）。
+  // 圖片資料夾的位置
   const IV_DIR = "interviewers/";
+  // 面試官代號，順序和 I18N 的 tracks（應徵領域）一一對應：金融、企管、軟體、人資、公共政策、國際商務
   const IV_IDS = ["finance", "business", "software", "hr", "policy", "intl"];
+  // 每位面試官的聲音設定 [音高 pitch, 語速 rate]，在下面的 speak() 文字轉語音時使用
   const IV_VOICE = { finance: [0.88, 1.0], business: [0.92, 1.06], software: [0.9, 1.0], hr: [0.95, 0.94], policy: [0.87, 0.94], intl: [0.93, 1.06], professor: [0.9, 0.96] };
+  // 頭像動畫的狀態：list 圖片清單、face 目前顯示的表情、flap 嘴巴動畫的計時器、
+  // nextBlink 下次眨眼時間、nextLook 下次看別處的時間、lookUntil 看別處到何時、smileUntil 微笑到何時（單位都是毫秒）
   const IVS = { list: null, face: "neutral", flap: 0, nextBlink: 0, nextLook: 0, lookUntil: 0, smileUntil: 0 };
+  // 面試官是否正在說話
   let ivTalking = false;
+  // 網頁一載入就去讀 index.json（有哪些圖片）；讀不到就當作空的。讀到後如果正在面試／報告頁，就重畫一次讓圖片出現。
   fetch(IV_DIR + "index.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
     .then((j) => { IVS.list = j || {}; if (route() === "interview" || route() === "present") render(); });
+  // 目前該用哪一位面試官：報告頁用教授，面試頁依選的領域決定（找不到就用金融）
   const ivId = () => (route() === "present" ? "professor" : IV_IDS[state.form.track] || "finance");
+  // 檢查目前的面試官有沒有某種表情的圖片，例如 ivHas("smile")
   const ivHas = (e) => !!(IVS.list && IVS.list[ivId()] && IVS.list[ivId()].includes(e + ".png"));
+  // 產生 AI 面試官頭像區塊的 HTML：把所有表情圖疊在一起（neutral 加上 base 樣式當底圖），
+  // 再加上名稱標籤與「說話中／聆聽中」狀態。如果沒有 neutral.png，就只顯示「AI」字樣的預留框。
   function interviewerBlock() {
     const id = ivId(), files = (IVS.list && IVS.list[id]) || [];
     const imgs = files.includes("neutral.png")
@@ -377,141 +491,182 @@
         <div class="rec"><span class="iv-dot"></span><span id="ivState">${esc(ivTalking ? t.ivSpeak : t.ivListen)}</span></div>
       </div>`;
   }
+  // 顯示某一種表情：把那張圖加上 "on" 樣式（CSS 會讓它顯示在最上層），其他圖拿掉 "on"。
+  // 如果是 neutral，就全部拿掉，只剩底層的中性圖。
   function ivShow(e) {
     IVS.face = e;
     document.querySelectorAll("#iv .iv-face").forEach((img) => img.classList.toggle("on", img.dataset.e === e && e !== "neutral"));
   }
+  // 「平常」該顯示的表情：還在微笑時間內（而且有微笑圖）就是 smile，否則是 neutral
   const ivBase = () => (performance.now() < IVS.smileUntil && ivHas("smile") ? "smile" : "neutral");
+  // 設定面試官是否正在說話（on = true / false）。
+  // 開始說話：更新狀態文字，並開始「嘴巴一開一合」的動畫；停止說話：回到平常表情。
   function setTalking(on) {
     ivTalking = on;
+    // 先停掉上一輪的嘴巴動畫計時器
     clearTimeout(IVS.flap);
     const box = $("iv");
     if (box) { box.classList.toggle("talking", on); $("ivState").textContent = on ? t.ivSpeak : t.ivListen; }
     if (!on) { ivShow(ivBase()); return; }
+    // 說話時不要低頭看東西
     IVS.lookUntil = 0;
-    const flap = () => {   // mouth open / closed at a speech-like, slightly irregular rhythm
+    const flap = () => {   // 嘴巴開／合，用類似說話、稍微不規則的節奏（每 110–230 毫秒切換一次，偶爾停一下）
       if (!ivTalking) return;
       if (ivHas("talk")) ivShow(IVS.face === "talk" || Math.random() < 0.15 ? ivBase() : "talk");
       IVS.flap = setTimeout(flap, 110 + Math.random() * 120);
     };
     flap();
   }
-  setInterval(() => {   // blinks and looks while not speaking
+  setInterval(() => {   // 沒在說話時，每 0.25 秒檢查一次：要不要眨眼、要不要看別處
     if (!$("iv") || ivTalking) return;
     const now = performance.now();
+    // 正在看別處：時間到了就回到平常表情
     if (IVS.lookUntil) { if (now >= IVS.lookUntil) { IVS.lookUntil = 0; ivShow(ivBase()); } return; }
+    // 眨眼：下次眨眼排在 3.5–7 秒後；眨眼圖只顯示 0.18 秒
     if (now >= IVS.nextBlink) {
       IVS.nextBlink = now + 3500 + Math.random() * 3500;
       if (ivHas("blink")) { ivShow("blink"); setTimeout(() => { if (!ivTalking && IVS.face === "blink") ivShow(ivBase()); }, 180); }
       return;
     }
+    // 看別處：每 9–18 秒一次；使用者作答中就低頭看履歷（read），否則看筆電（glance），持續 1.4–2.6 秒
     if (now >= IVS.nextLook) {
       IVS.nextLook = now + 9000 + Math.random() * 9000;
       const e = ANS.mode === "listening" ? "read" : "glance";
       if (ivHas(e)) { ivShow(e); IVS.lookUntil = now + 1400 + Math.random() * 1200; }
       return;
     }
+    // 其他情況（例如微笑時間結束）：回到平常表情
     if (IVS.face !== "blink" && IVS.face !== ivBase()) ivShow(ivBase());
   }, 250);
-  // error events don't bubble, so listen in the capture phase
+  // 面試官圖片載入失敗時，幫那張圖加上 "missing" 樣式（CSS 會依這個樣式處理壞掉的圖）。
+  // 圖片的 error 事件不會「冒泡」（往上層傳），所以要在「捕獲階段」監聽（最後一個參數 true）。
   document.addEventListener("error", (e) => {
     if (e.target.classList && e.target.classList.contains("iv-media")) e.target.classList.add("missing");
   }, true);
 
-  // ---------- interview questions from the backend ----------
-  // The question on screen comes from /api/start when a backend is available (the Cloudflare Worker
-  // in worker/). Without one (local preview, or before Cloudflare is set up) the sample question is used,
-  // so the page always works.
+  // ==================== 5. 後端題目與準備頁 ====================
+  // 畫面上的題目，在有後端時（worker/ 裡的 Cloudflare Worker）來自 /api/start。
+  // 沒有後端時（例如在自己電腦上預覽，或 Cloudflare 還沒設定好）就改用範例題目，
+  // 這樣網頁無論如何都能用。
+
+  // 取得「現在要問的題目」，回傳 { tag 題號標籤, text 題目文字, stage 第幾題 }。
+  // 依序判斷：暖身階段 → 問名字；還沒有題目 → 顯示範例追問；正在追問 → 追問文字；否則 → 目前這一題。
   function currentQuestion() {
     const ses = state.session;
-    if (ses && ses.warm === "ask") return { tag: t.warmTag, text: t.warmAskI, stage: 0 };   // "what should I call you?"
+    if (ses && ses.warm === "ask") return { tag: t.warmTag, text: t.warmAskI, stage: 0 };   // 暖身：「請問怎麼稱呼你？」
+    // 目前題目（idx 超過題數時，停在最後一題，避免拿到 undefined）
     const q = ses && ses.questions[Math.min(ses.idx, ses.questions.length - 1)];
     if (!q) return { tag: t.followTag, text: t.question, stage: 3 };
+    // 題號：後端有給 stage 就用，沒有就用 idx + 1
     const stage = q.stage || ses.idx + 1;
     if (ses.follow) return { tag: t.followLabel.replace("{n}", stage), text: ses.follow, stage };
     return { tag: t.qLabel.replace("{n}", stage), text: q.text, stage };
   }
-  // Language the interview is held in (questions, speech recognition, report)
+  // 練習時使用的語言（題目、語音辨識都用它）：設定頁有選就用選的，沒選就跟著介面語言
   const practiceLang = () => state.form.speakLang || state.lang;
-  // Interview state per session: idx = main question, follow = follow-up text being answered, used = follow-ups used,
-  // answers = [{ question_id, question, transcript }] for the report.
+  // 建立一次練習（session）的資料。每個欄位的意思：
+  // idx = 目前第幾題主問題（從 0 開始）、follow = 正在回答的追問文字（null = 沒有追問）、used = 已用掉的追問次數、
+  // answers = [{ question_id, question, transcript }] 每題的作答紀錄，報告時送給 AI；
+  // done = 是否已結束、report = AI 產生的報告、warm = 暖身狀態（"ask" = 還沒問名字）、name = 使用者的稱呼。
   function newSession(data) {
     return { id: data.session_id || "", questions: data.questions, idx: 0, mock: !!data.mock,
       follow: null, used: 0, answers: [], done: false, report: null, warm: "ask", name: "" };
   }
-  // Without the backend (or opening #interview directly) the sample questions are used, so answering still works.
+  // 如果還沒有 session（沒有後端，或直接打開 #interview 網址），就用範例報告裡的題目建立一個，
+  // 這樣作答流程照樣能跑。範例題目取自 I18N 的 qs，q[3] 是題目文字。
   function ensureSession() {
     if (state.session) return;
     state.session = newSession({ mock: true, questions: I18N[practiceLang()].qs.map((q, i) => ({ id: `q${i + 1}`, stage: i + 1, text: q[3] })) });
   }
 
-  // "Start mock interview" opens the preparation page (#prep): the AI writes the questions while the camera measures
-  // about 30 s of resting heart rate and the speech model downloads. The interview starts when questions and
-  // heart rate are both done, and does not measure the resting heart rate again.
+  // 按下「開始模擬面試」會先打開準備頁（#prep）：AI 出題的同時，鏡頭量約 30 秒的平靜心率，
+  // 語音辨識模型也在下載。題目和心率都完成後才開始面試，面試開始時不會再量一次平靜心率。
+  // PREP 記錄準備頁的進度：q 出題狀態（"idle" 還沒開始 / "loading" 出題中 / "done" 完成）、n 題數、
+  // sample 是否改用範例題、restDone 平靜心率是否量完、handoff 是否已經交棒給面試頁。
   const PREP = { q: "idle", n: 0, sample: false, restDone: false, handoff: false };
+  // 開始一次新的練習：清掉舊的題目，切到準備頁（如果已經在準備頁，就直接重跑換頁處理）。
   function startInterview() {
     state.session = null;
     PREP.q = "idle";
     if (route() === "prep") onRouteChange(); else location.hash = "#prep";
   }
+  // 向後端 /api/start 要題目（async 非同步函式：等待網路回應時不會卡住畫面）。
+  // 送出的是設定頁的表單內容；最多等 60 秒。拿不到題目就改用範例題目。
   async function fetchQuestions() {
+    // 已經在出題或出好了，就不要重複呼叫
     if (PREP.q !== "idle") return;
     PREP.q = "loading";
     state.session = null;
     let data = null;
     try {
+      // 用 POST 送出表單資料；AbortSignal.timeout(60000) 表示 60 秒後自動放棄
       const res = await fetch("api/start", { method: "POST", body: buildStartForm(), signal: AbortSignal.timeout(60000) });
       if (res.ok) data = await res.json();
-    } catch (e) { /* no backend on this host: sample questions below */ }
+    } catch (e) { /* 這個網站主機上沒有後端：下面會改用範例題目 */ }
+    // 有拿到題目才建立 session；否則 ensureSession() 會用範例題目補上
     if (data && Array.isArray(data.questions) && data.questions.length) state.session = newSession(data);
     ensureSession();
+    // 是否為範例題：沒有資料、後端說是 mock，或 AI 出錯時
     PREP.sample = !data || !!data.mock || !!data.ai_error;
     PREP.n = state.session.questions.length;
     PREP.q = "done";
+    // 更新準備頁畫面，並檢查是否可以開始面試了
     paintPrep();
     prepMaybeGo();
   }
-  // Ask for the microphone here, so the browser's permission prompt does not interrupt the first answer.
-  // The stream is closed right away; the answer opens its own.
+  // 在準備頁先要求麥克風權限，這樣瀏覽器跳出的「允許使用麥克風？」視窗就不會打斷第一題的作答。
+  // 拿到的音訊串流馬上關掉；之後作答時會自己再開一個。
   function askMic() {
+    // 瀏覽器不支援取得麥克風就直接略過
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
     navigator.mediaDevices.getUserMedia({ audio: true })
       .then((s) => s.getTracks().forEach((tr) => tr.stop()))
-      .catch(() => { /* refused: the interview falls back to typing */ });
+      .catch(() => { /* 使用者拒絕：面試時會改用打字作答 */ });
   }
+  // 檢查準備頁是否可以前往面試頁：要在準備頁、題目出好、平靜心率量完，而且還沒交棒過。
   function prepMaybeGo() {
     if (route() !== "prep" || PREP.q !== "done" || !PREP.restDone || PREP.handoff) return;
-    PREP.handoff = true;   // the interview page takes the camera and the resting heart rate from here
+    PREP.handoff = true;   // 面試頁會直接接手這裡已開啟的鏡頭和量好的平靜心率
     location.hash = "#interview";
   }
+  // 更新準備頁上三個步驟（AI 出題、平靜心率、語音辨識模型）的文字和狀態，以及中間的圓環。
+  // 不重畫整頁，只改需要變的文字，畫面才不會閃。
   function paintPrep() {
     const q = $("prepQ"), hr = $("prepHr"), st = $("prepStt");
+    // 不在準備頁（找不到元素）就不用做
     if (!q) return;
+    // 小工具：設定某一步的文字；done = 完成（打勾）、off = 無法使用
     const set = (el, text, done, off) => {
       el.textContent = text;
       const step = el.closest(".prep-step");
       step.classList.toggle("done", !!done);
-      step.classList.toggle("off", !!off);   // unavailable: stop the spinner
+      step.classList.toggle("off", !!off);   // 無法使用：停止轉圈動畫
     };
+    // 步驟 1：AI 出題（出題中／已出好 n 題／改用 n 題範例題）
     set(q, PREP.q !== "done" ? t.prepQWait : (PREP.sample ? t.prepQSample : t.prepQDone).replace("{n}", PREP.n), PREP.q === "done");
+    // 步驟 2：平靜心率（完成顯示 bpm／沒量到／量測中／開啟鏡頭中）
     set(hr, PREP.restDone ? (HR.baseline ? t.prepHrDone.replace("{b}", Math.round(HR.baseline)) : t.prepHrNone)
       : HR.status === "rest" ? t.hrRest : t.prepCam, PREP.restDone);
+    // 步驟 3：語音辨識模型（已就緒／無法使用／下載中 p%）
     set(st, STT.status === "ready" ? t.prepSttDone : STT.status === "fail" ? t.prepSttFail : t.prepSttWait.replace("{p}", STT.pct), STT.status === "ready", STT.status === "fail");
+    // 提示文字：心率量好但題目還沒好時，告訴使用者題目好了會自動開始
     const note = $("prepNote");
     if (note) note.textContent = PREP.restDone && PREP.q !== "done" ? t.prepWaitQ : t.prepTip;
     const ring = $("restRing"), sec = $("restSec"), left = $("restLeft");
-    if (ring && HR.status !== "rest") {   // during the measurement paintRest() drives the ring
+    if (ring && HR.status !== "rest") {   // 量測進行中時由 paintRest() 控制圓環，這裡只處理量測前／後
       ring.style.strokeDashoffset = PREP.restDone ? 0 : 100;
       const bpm = PREP.restDone && HR.baseline ? Math.round(HR.baseline) : null;
       sec.innerHTML = bpm ? `${bpm}<small>bpm</small>` : PREP.restDone ? "✓" : "…";
       left.textContent = PREP.restDone ? (bpm ? t.prepHrDone.replace("{b}", bpm) : t.prepHrNone) : t.prepCam;
     }
   }
+  // 在準備頁時，每 0.5 秒更新一次進度和心率圓環
   setInterval(() => { if (route() === "prep") { paintPrep(); paintRest(); } }, 500);
 
-  // Layout: the camera preview sits at the top, right under the title, with the countdown beside it. The webcam is at
-  // the top of the screen, so looking up here keeps the face level (looking down hurts the forehead heart-rate signal
-  // and the expression reading). The tip and the checklist come below.
+  // 準備頁的畫面（HTML）。
+  // 版面：鏡頭預覽放在最上面、標題正下方，倒數圓環在旁邊。因為網路攝影機通常在螢幕上方，
+  // 眼睛往上看這裡時臉會比較正（低頭會讓額頭的心率訊號和表情辨識變差）。提示文字和進度清單放在下面。
+  // 量測進行中（resting）才顯示「跳過心率量測」按鈕。
   function viewPrep() {
     const resting = HR.status === "rest";
     return `
@@ -540,48 +695,68 @@
     </div>`;
   }
 
-  // ---------- views ----------
-  // Landing page: dark hero (midnight + purple glow) with three floating preview cards
-  // taken from the sample report. The hero always stays dark, in light and dark mode.
+  // ==================== 6. 畫面（views）：首頁 ====================
+  // 每個 viewXxx() 函式都會回傳一大段 HTML 文字，render() 再把它放進網頁。
+  // 首頁：深色的主視覺區（hero，午夜藍加紫色光暈），上面漂浮著三張預覽卡片，
+  // 內容取自範例報告。不論網站是淺色或深色模式，主視覺區都維持深色。
+  // sparkIcon：四角星形的小圖示（SVG），用在標題和卡片標頭
   const sparkIcon = `<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M12 2c.5 4.6 2.9 7.3 8 8-5.1.7-7.5 3.4-8 8-.5-4.6-2.9-7.3-8-8 5.1-.7 7.5-3.4 8-8z"/></svg>`;
 
-  // Nervousness sparkline for the right card (same sample data as the report)
+  // 首頁右邊那張卡片上的「緊張程度」小折線圖（sparkline），資料和範例報告相同（SERIES.tension）。
+  // 做法：把每個數值換算成 100×40 方格裡的座標，用 SVG 路徑連起來；
+  // hc-area 是線下方填色的區域，hc-line 是線本身。
   function heroCurve() {
+    // d：資料陣列（0–100）；w、h：圖的寬和高
     const d = SERIES.tension, w = 100, h = 40;
+    // 組出 SVG 路徑：第一點用 M（移動到），之後用 L（畫線到）；數值越大 y 越小（越靠上）
     const line = d.map((v, i) => (i ? "L" : "M") + ((i / (d.length - 1)) * w).toFixed(1) + " " + (h - (v / 100) * h).toFixed(1)).join("");
     return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path class="hc-area" d="${line}L${w} ${h}L0 ${h}Z"/><path class="hc-line" d="${line}"/></svg>`;
   }
 
+  // 首頁五張功能卡片各自的圖示名稱（順序對應 t.introFeat）
   const FEAT_ICONS = ["people", "screen", "chart", "music", "globe"];
+  // 產生第 i 張功能卡片的 HTML。side 是滑入的方向（from-left / from-right / from-bottom），
+  // extra 是額外的樣式（例如 later 讓它晚一點出現、feat-wide 讓它比較寬）。
   const featCard = (i, side, extra = "") => {
     const f = t.introFeat[i];
     return `<div class="card reveal ${side} ${extra}"><span class="feat-ic">${icon(FEAT_ICONS[i], 22)}</span><b>${esc(f[0])}</b><p class="note">${esc(f[1])}</p></div>`;
   };
 
-  // Slide the feature cards in once when they scroll into view; the browser does the watching.
+  // 功能卡片捲動到畫面裡時，滑進來一次（加上 "in" 樣式，動畫由 CSS 負責）。
+  // 用瀏覽器內建的 IntersectionObserver（交集觀察器）來監看元素是否進入畫面，不用自己一直計算捲動位置。
   let revealObs = null;
   function watchReveal() {
+    // 先停掉上一次的觀察器（每次重畫首頁都會重新呼叫）
     if (revealObs) revealObs.disconnect();
+    // 找出還沒出現過的卡片
     const els = document.querySelectorAll(".reveal:not(.in)");
+    // 很舊的瀏覽器沒有 IntersectionObserver：直接全部顯示
     if (!("IntersectionObserver" in window)) { els.forEach((el) => el.classList.add("in")); return; }
+    // 卡片有 15% 進入畫面（且離底部 8% 以上）時就顯示，然後不再觀察它
     revealObs = new IntersectionObserver((entries) => {
       entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); revealObs.unobserve(en.target); } });
     }, { threshold: 0.15, rootMargin: "0px 0px -8% 0px" });
     els.forEach((el) => revealObs.observe(el));
   }
 
-  // Scroll-linked hero motion. Browsers with CSS scroll timelines do it all in CSS (style.css);
-  // this fallback only runs without them, and sets each element's own translate/rotate/scale
-  // (not a variable on the parent, which would restyle every child each frame).
+  // 首頁主視覺「跟著捲動移動」的效果。支援 CSS 捲動時間軸（scroll timeline）的瀏覽器，全部由 CSS（style.css）處理；
+  // 這段 JavaScript 只是備用方案，只在不支援的瀏覽器執行。它直接設定每個元素自己的 translate（位移）/
+  // rotate（旋轉）/ scale（縮放），而不是在父元素上設一個變數（那樣每一格動畫都會讓所有子元素重新計算樣式，比較慢）。
+  // reduceMotion：使用者是否在系統設定裡要求「減少動態效果」
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // nativeScrollMotion：瀏覽器是否支援用 CSS 做捲動動畫
   const nativeScrollMotion = !!(window.CSS && CSS.supports && CSS.supports("animation-timeline: scroll()"));
+  // heroTick：是否已經排好下一格要更新（避免同一格畫面重複計算）
   let heroTick = false;
+  // 依目前捲動的距離，移動首頁的標題文字和三張卡片
   function updateHero() {
     heroTick = false;
     if (nativeScrollMotion || reduceMotion.matches) return;
     const hx = document.querySelector(".hx");
     if (!hx) return;
+    // p：捲動進度 0～1（捲到畫面高度的 60% 時為 1）
     const p = Math.min(1, Math.max(0, window.scrollY / (window.innerHeight * 0.6)));
+    // 小工具：設定某個元素的位移、旋轉、縮放
     const set = (sel, tr, rot, sc) => {
       const el = hx.querySelector(sel);
       if (!el) return;
@@ -589,18 +764,23 @@
       if (rot !== undefined) el.style.rotate = rot;
       if (sc !== undefined) el.style.scale = sc;
     };
+    // 標題文字往上移並逐漸變透明；分數卡往上並稍微放大；左右兩張卡片往兩側散開並轉一點角度
     const inner = hx.querySelector(".hx-inner");
     if (inner) { inner.style.translate = `0 ${-70 * p}px`; inner.style.opacity = String(1 - p); }
     set(".hc-score", `0 ${-70 * p}px`, undefined, String(1 + 0.06 * p));
     set(".hc-bars", `${-60 * p}px ${6 - 40 * p}px`, `${-2 - 3 * p}deg`);
     set(".hc-curve", `${60 * p}px ${6 - 40 * p}px`, `${2 + 3 * p}deg`);
   }
+  // 監聽捲動：在首頁時，用 requestAnimationFrame 排在下一格畫面再更新（每一格最多算一次）。
+  // passive: true 告訴瀏覽器這裡不會阻止捲動，捲動會比較順。
   window.addEventListener("scroll", () => {
     if (!nativeScrollMotion && !heroTick && route() === "intro") { heroTick = true; requestAnimationFrame(updateHero); }
   }, { passive: true });
 
+  // 首頁（#intro）的畫面：主視覺（標語、標題、介紹文字、兩個按鈕）、
+  // 三張預覽卡片（表現分析長條、綜合分數儀表、緊張程度曲線），以及下方五張功能卡片和免責說明。
   function viewIntro() {
-    const score = 7.4;   // the landing-page preview card: the same numbers as the sample report
+    const score = 7.4;   // 首頁預覽卡片上的分數：和範例報告用同一組數字
     return `
     <section class="hx">
       <div class="hx-inner">
@@ -641,106 +821,148 @@
     </div>`;
   }
 
-  // ---------- file attachments (job description / resume / slides) ----------
-  // The AI only reads text, so files are turned into text here in the browser: PDF with pdf.js (loaded from a CDN
-  // on first use), Word .docx and PowerPoint .pptx by unzipping their XML, and plain text as is. For the resume and
-  // job description the text is put into the text box, so the user sees (and can edit) exactly what the AI reads.
+  // ==================== 7. 檔案附件（職缺說明／履歷／簡報）====================
+  // AI 只看得懂文字，所以檔案要先在瀏覽器裡轉成文字：PDF 用 pdf.js（第一次用到時才從 CDN 網路下載），
+  // Word 的 .docx 和 PowerPoint 的 .pptx 其實是壓縮檔，解壓縮後讀裡面的 XML，純文字檔則直接讀。
+  // 履歷和職缺說明的文字會放進文字框，讓使用者看到（也能修改）AI 實際讀到的內容。
+  // 履歷／職缺說明可接受的副檔名
   const ACCEPT = [".pdf", ".docx", ".txt", ".md"];
+  // pdf.js 函式庫在 CDN 上的網址（固定版本 4.10.38）
   const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/";
+  // 載入後的 pdf.js 模組；null 代表還沒載入
   let pdfjs = null;
+  // 讀出 PDF 每一頁的文字，回傳文字陣列（一頁一個字串），最多讀 60 頁。
   async function pdfPages(file) {
+    // 第一次使用才載入 pdf.js，並指定它在背景執行緒（worker）解析 PDF 用的程式
     if (!pdfjs) {
       pdfjs = await import(PDFJS + "build/pdf.min.mjs");
       pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + "build/pdf.worker.min.mjs";
     }
+    // 打開 PDF：cMap 是中日韓字型的對照表，讓中文能正確讀出；isEvalSupported: false 關掉 eval 比較安全
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), cMapUrl: PDFJS + "cmaps/", cMapPacked: true, isEvalSupported: false }).promise;
     const pages = [];
+    // 一頁一頁取出文字片段並接起來；hasEOL 表示這段文字後面要換行
     for (let i = 1; i <= Math.min(doc.numPages, 60); i++) {
       const c = await (await doc.getPage(i)).getTextContent();
       pages.push(c.items.map((it) => (it.str || "") + (it.hasEOL ? "\n" : "")).join(""));
     }
+    // 釋放 PDF 佔用的記憶體
     doc.destroy();
     return pages;
   }
-  // A .docx / .pptx file is a zip archive: returns [{ name, xml }] for the entries whose name passes `want`.
+  // .docx / .pptx 檔案其實是 zip 壓縮檔。這個函式自己讀 zip 的格式（不用額外函式庫），
+  // 回傳 [{ name 檔名, xml 內容 }]，只包含檔名通過 want(檔名) 檢查的那些檔案。
+  // buf：整個檔案的二進位資料（ArrayBuffer）。
   async function zipEntries(buf, want) {
+    // u8：一個位元組一個位元組地看；dv（DataView）：可以讀 2 或 4 個位元組組成的數字
     const u8 = new Uint8Array(buf), dv = new DataView(buf), out = [];
-    let eocd = -1;   // end of central directory record
+    let eocd = -1;   // zip 結尾的「中央目錄結束記錄」（End Of Central Directory）的位置
+    // 從檔案尾巴往前找 EOCD 的識別碼 0x06054b50（最多往前找約 64 KB，因為結尾可能附有註解）
     for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    // 找不到：不是正常的 zip 檔，回傳空陣列
     if (eocd < 0) return out;
+    // p：中央目錄（列出壓縮檔裡所有檔案的清單）開始的位置
     let p = dv.getUint32(eocd + 16, true);
+    // 逐一讀中央目錄裡的每筆檔案記錄（k 是記錄數量）
     for (let k = dv.getUint16(eocd + 10, true); k > 0 && p + 46 <= u8.length; k--) {
+      // 每筆記錄開頭應該是 0x02014b50，不是就停止
       if (dv.getUint32(p, true) !== 0x02014b50) break;
+      // method：壓縮方式（0 = 沒壓縮、8 = deflate 壓縮）；size：壓縮後的大小
       const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true);
+      // 檔名、額外欄位、註解各自的長度
       const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      // local：這個檔案的「本地檔頭」在 zip 裡的位置
       const local = dv.getUint32(p + 42, true);
       const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
       if (want(name) && (method === 0 || method === 8)) {
+        // 實際資料在本地檔頭（30 位元組 + 檔名 + 額外欄位）之後
         const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
         const data = u8.subarray(start, start + size);
+        // 沒壓縮就直接轉成文字；有壓縮就用瀏覽器內建的 DecompressionStream 解壓縮（deflate-raw 格式）
         const xml = method === 0 ? new TextDecoder().decode(data)
           : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
         out.push({ name, xml });
       }
+      // 跳到下一筆記錄
       p += 46 + nlen + elen + clen;
     }
     return out;
   }
+  // 把 Word / PowerPoint 的 XML 轉成純文字：
+  // 段落結束（</w:p>、</a:p>）和換行標籤換成換行、tab 換成空格，拿掉所有其他標籤，
+  // 最後把 &lt; &gt; 等 XML 跳脫字元還原成原本的符號。
   const xmlText = (xml) => xml
     .replace(/<\/(w|a):p>/g, "\n").replace(/<(w|a):br\/>/g, "\n").replace(/<w:tab\/>/g, " ")
     .replace(/<[^>]+>/g, "")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
-  // PDFs often store CJK characters as "Kangxi radical" look-alikes (⾏ instead of 行): map them back
+  // 整理讀出來的文字。PDF 常把中文字存成長得很像的「康熙部首」字元（例如 ⾏ 而不是 行），
+  // 這裡用 NFKC 正規化把它們換回一般的字；另外去掉行尾空白、把連續 3 個以上的換行縮成 2 個、去掉頭尾空白。
   const tidyDoc = (s) => s.replace(/[\u2E80-\u2FDF]/g, (c) => c.normalize("NFKC")).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-  // -> { text, pages }; text is "" when nothing could be read (a scan, images only, or a broken file)
+  // 把任何支援的檔案轉成文字，回傳 { text 全部文字, pages 有文字的頁數 }；
+  // 什麼都讀不到時（掃描檔、只有圖片，或檔案壞掉）text 會是空字串 ""。
   async function fileToText(file) {
     const name = file.name.toLowerCase();
     let pages;
+    // 依副檔名選擇讀法
     if (name.endsWith(".pdf")) pages = await pdfPages(file);
+    // Word：內文都在壓縮檔裡的 word/document.xml
     else if (name.endsWith(".docx")) pages = (await zipEntries(await file.arrayBuffer(), (n) => n === "word/document.xml")).map((e) => xmlText(e.xml));
     else if (name.endsWith(".pptx")) {
+      // PowerPoint：每張投影片是 ppt/slides/slideN.xml，要依編號 N 排序（壓縮檔裡的順序不一定對）
       const num = (n) => Number((/(\d+)\.xml$/.exec(n) || [0, 0])[1]);
       pages = (await zipEntries(await file.arrayBuffer(), (n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)))
         .sort((a, b) => num(a.name) - num(b.name)).map((e) => xmlText(e.xml));
     } else pages = [await file.text()];
+    // 每一頁先整理過
     const kept = pages.map(tidyDoc);
+    // 多頁時在每頁前面加上 [頁碼]，空白頁略過；只有一頁就直接用
     const text = pages.length > 1 ? kept.map((x, i) => (x ? `[${i + 1}] ${x}` : "")).filter(Boolean).join("\n\n") : kept[0] || "";
     return { text: tidyDoc(text), pages: kept.filter(Boolean).length };
   }
+  // 檔案大小上限：10 MB
   const MAX_FILE = 10 * 1024 * 1024;
+  // 把位元組數轉成好讀的大小，例如 "350 KB"、"2.4 MB"
   const fmtSize = (b) => (b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1024 / 1024).toFixed(1) + " MB");
 
+  // 在某個上傳區塊（key = "jd" 或 "resume"）下面顯示狀態訊息；bad 為 true 時加上錯誤樣式
   function setFileStatus(key, msg, bad) {
     const st = $(key + "Status");
     if (st) { st.textContent = msg; st.classList.toggle("err", !!bad); }
 
   }
+  // 重畫某個上傳列（顯示檔名或上傳按鈕），並更新右側的準備清單
   function refreshUpload(key) {
     const row = $(key + "Upl");
     if (row) row.outerHTML = uploadRow(key);
     refreshReady();
   }
-  // Resume / job description file -> its text is added to the text box (the file itself is not sent).
+  // 處理履歷／職缺說明的檔案上傳 → 把檔案的文字加進文字框（檔案本身不會送出）。
+  // 步驟：檢查副檔名與大小 → 讀出文字 → 接在文字框原有內容後面（不超過字數上限）→ 更新畫面。
   async function handleUpload(key, file) {
     if (!file) return;
+    // 檢查副檔名和大小，不符合就顯示錯誤並結束
     if (!ACCEPT.some((ext) => file.name.toLowerCase().endsWith(ext))) return setFileStatus(key, t.errType, true);
     if (file.size > MAX_FILE) return setFileStatus(key, t.errBig, true);
     setFileStatus(key, t.fileReading, false);
     let text = "";
     try { text = (await fileToText(file)).text; } catch (e) { console.warn("file text:", e); }
     if (!text) return setFileStatus(key, t.errNoText, true);
+    // 接在原本的文字後面，中間空一行；超過字數上限（ATTACH[key].max）的部分截掉（-2 是那兩個換行）
     const cur = state.form[key].trim();
     const add = text.slice(0, Math.max(0, ATTACH[key].max - cur.length - 2));
     state.form[key] = (cur ? cur + "\n\n" : "") + add;
+    // 記住這次上傳的檔案和加進去的文字（移除檔案時要用到）
     state.files[key] = { name: file.name, size: file.size, text: add };
+    // 直接更新畫面上的文字框和字數，不用重畫整頁
     const box = $(key + "Text"), count = $(key + "Count");
     if (box) box.value = state.form[key];
     if (count) count.textContent = `${state.form[key].length} / ${ATTACH[key].max}`;
     refreshUpload(key);
   }
-  // Removing the file also takes its text out of the box (if the user has not edited that part).
+  // 移除已上傳的檔案時，也把它的文字從文字框拿掉（前提是使用者沒有改過那一段文字，否則就保留不動）。
   function removeUpload(key) {
     const f = state.files[key];
+    // 文字框裡還找得到完整的那段檔案文字，才把它刪掉
     if (f && f.text && state.form[key].includes(f.text)) {
       state.form[key] = state.form[key].replace(f.text, "").trim();
       const box = $(key + "Text"), count = $(key + "Count");
@@ -750,13 +972,17 @@
     state.files[key] = null;
     refreshUpload(key);
   }
-  // Presentation slides -> text kept for /api/start (the professor's questions can refer to the slides).
+  // 處理課堂報告的簡報上傳 → 讀出投影片文字存在 state.slides，之後教授出題時會參考投影片內容。
+  // 只接受 .pptx 和 .pdf，最大 30 MB；文字最多保留 6000 字。
   async function handleSlides(file) {
     const st = $("slideName");
+    // 小工具：在簡報上傳區顯示訊息（bad = 錯誤樣式）
     const show = (msg, bad) => { if (st) { st.textContent = msg; st.classList.toggle("err", !!bad); } };
     if (!file) return;
+    // /\.(pptx|pdf)$/i 是正規表示式：檔名結尾是 .pptx 或 .pdf（i = 不分大小寫）
     if (!/\.(pptx|pdf)$/i.test(file.name)) return show(t.uploadHint, true);
     if (file.size > 30 * 1024 * 1024) return show(t.errBig, true);
+    // 先清掉舊的簡報，顯示「讀取中」
     state.slides = null;
     show(t.slidesReading, false);
     let r = { text: "", pages: 0 };
@@ -765,10 +991,15 @@
     state.slides = { name: file.name, pages: r.pages, text: r.text.slice(0, 6000) };
     show(slidesNote(), false);
   }
+  // 簡報上傳區的說明文字：已讀到簡報就顯示「檔名：已讀出 n 頁」，否則顯示支援的格式
   const slidesNote = () => (state.slides ? t.slidesRead.replace("{name}", state.slides.name).replace("{n}", state.slides.pages) : t.uploadHint);
 
+  // 兩個小圖示：上傳（往上的箭頭）和檔案
   const uploadIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v4h16v-4"/></svg>';
   const fileIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+  // 產生文字框下方「上傳列」的 HTML：
+  // 已上傳檔案 → 顯示檔名、大小、移除按鈕（×）和「已把文字放進文字框」的說明；
+  // 還沒上傳 → 顯示「上傳檔案」按鈕和支援格式說明。另外放一個隱藏的 <input type="file"> 用來選檔案。
   function uploadRow(key) {
     const f = state.files[key];
     return `
@@ -783,39 +1014,47 @@
     </div>`;
   }
 
-  // What the backend /api/start call receives (see worker/api/start.js).
+  // 組出要送給後端 /api/start 的表單資料（FormData）（後端怎麼使用請看 worker/api/start.js）。
   function buildStartForm() {
     const f = state.form, fd = new FormData();
+    // 一律用英文版的職缺清單，讓後端收到的名稱不會因介面語言而不同
     const jobs = I18N.en.tracks[f.track][1];
-    fd.append("mode", state.mode);                      // "interview" | "present"
-    fd.append("track", I18N.en.tracks[f.track][0]);     // English name, stable across UI languages
+    fd.append("mode", state.mode);                      // 模式："interview"（面試）| "present"（報告）
+    fd.append("track", I18N.en.tracks[f.track][0]);     // 領域的英文名稱，不論介面語言都一樣
+    // 職缺英文名稱；選「其他」時（編號超出清單）送 "other"
     fd.append("job", f.job < jobs.length ? jobs[f.job] : "other");
     const lang = f.speakLang || state.lang;
     const shown = I18N[lang].tracks[f.track][1];
-    fd.append("job_label", f.job < shown.length ? shown[f.job] : "");   // position name in the practice language
-    fd.append("lang", lang);                            // "zh" | "en": questions, follow-ups, and report language
-    fd.append("jd_text", f.jd);           // uploaded files are already turned into text in these boxes
+    fd.append("job_label", f.job < shown.length ? shown[f.job] : "");   // 用練習語言寫的職缺名稱（讓 AI 提問時使用）
+    fd.append("lang", lang);                            // "zh" | "en"：題目、追問所用的語言
+    fd.append("jd_text", f.jd);           // 上傳的檔案已經轉成文字放在這些文字框裡，所以只送文字
     fd.append("resume_text", f.resume);
     return fd;
   }
-  window.buildStartForm = buildStartForm;  // exposed for teammates to inspect in the browser console
+  window.buildStartForm = buildStartForm;  // 掛到 window 上，方便隊友在瀏覽器的開發者主控台（console）檢查送出的內容
 
+  // 產生「應徵職缺」下拉選單的選項：目前領域的職缺，最後加上「其他」
   function jobOptions() {
     const f = state.form;
     return t.tracks[f.track][1].concat(t.otherJob)
       .map((j, i) => `<option value="${i}"${i === f.job ? " selected" : ""}>${esc(j)}</option>`).join("");
   }
 
+  // ==================== 8. 設定頁（#setup）====================
+  // 四個分析項目的圖示名稱（順序對應 t.sensors：表情、臉部朝向、心率、語音）
   const SENSOR_ICONS = ["smile", "eye", "heart", "mic"];
+  // 幾個 SVG 小圖示：打勾、箭頭、鎖頭（隱私說明用）
   const checkIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const arrowIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const lockIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
-  // ----- resume and job description: two text boxes side by side, each with its own upload -----
+  // ----- 履歷和職缺說明：兩個並排的文字框，各自有自己的上傳按鈕 -----
+  // 每個文字框的設定：label 標題、ph 提示文字（用函式，切換語言時才會拿到新語言）、max 字數上限
   const ATTACH = {
     resume: { label: () => t.resume, ph: () => t.resumePh, max: 8000 },
     jd: { label: () => t.jd, ph: () => t.jdPh, max: 6000 },
   };
+  // 產生一個文字框區塊的 HTML：標題、文字框（data-drop 表示可以把檔案拖曳進來）、上傳列、字數統計
   const docBox = (key) => {
     const c = ATTACH[key];
     return `
@@ -828,10 +1067,13 @@
       </div>`;
   };
 
-  // Checklist in the summary card: ticks as the resume / job description are filled in
+  // 右側摘要卡片裡的「準備清單」：填好履歷／職缺說明後，該項目會打勾。
+  // 履歷是必填（沒填顯示 todo），職缺說明是選填（opt），鏡頭麥克風和耳機只是提醒（info）。
   function readyList() {
+    // 產生清單中的一列：state_ 是狀態樣式（ok / todo / opt / info），label 名稱，note 右邊的小字
     const row = (state_, label, note) =>
       `<li class="ready-item ${state_}"><span class="ready-ic" aria-hidden="true">${state_ === "ok" ? checkIcon : ""}</span><span>${esc(label)}</span>${note ? `<span class="ready-note">${esc(note)}</span>` : ""}</li>`;
+    // 某一欄有沒有內容：有上傳檔案，或文字框裡有字（去掉空白後）
     const has = (k) => !!(state.files[k] || state.form[k].trim());
     return `<span class="ready-h">${esc(t.ready)}</span><ul>
       ${row(has("resume") ? "ok" : "todo", t.resume, has("resume") ? t.readyYes : t.readyNo)}
@@ -840,18 +1082,25 @@
       ${row("info", t.readyPhones, "")}
     </ul>`;
   }
+  // 只重畫準備清單（使用者打字或上傳時呼叫），不用重畫整個設定頁
   function refreshReady() {
     const el = $("readyList");
     if (el) el.innerHTML = readyList();
   }
 
+  // 設定頁（#setup）的畫面。左邊：模式切換分頁 + 主要表單；右邊：分析項目、隱私說明、準備清單、開始按鈕。
+  // 面試模式顯示「領域／職缺下拉選單 + 履歷、職缺說明文字框 + 放鬆音樂選項」；
+  // 報告模式顯示「課程主題 + 上傳簡報 + 報告後提問數」。兩種模式都可以選練習語言。
   function viewSetup() {
+    // isI：是否為面試模式
     const isI = state.mode === "interview";
     const f = state.form;
     const lang = f.speakLang || state.lang;
+    // 小工具：產生一排「分段選擇按鈕」（像單選題），items 是 [值, 顯示文字] 的清單，current 是目前選的值
     const seg = (action, items, current, labelId) =>
       `<div class="seg-pick" role="radiogroup" aria-labelledby="${labelId}">${items.map(([v, n]) =>
         `<button type="button" role="radio" aria-checked="${v === current}" data-action="${action}" data-value="${v}">${n}</button>`).join("")}</div>`;
+    // 小工具：產生最上面的模式分頁按鈕（圖示、標題、說明，選中時有打勾）
     const modeTab = (value, icon, title, desc) => {
       const on = state.mode === value;
       return `<button type="button" class="mode-tab${on ? " on" : ""}" role="radio" aria-checked="${on}" data-action="mode" data-value="${value}">
@@ -907,7 +1156,9 @@
     </div>`;
   }
 
-  // Waiting room: about 30 s of resting heart rate before the interview or presentation starts
+  // ==================== 面試頁（#interview）====================
+  // 等候室卡片：面試或報告開始前，量大約 30 秒的平靜心率。
+  // 有進度條（restBar）、剩餘秒數（restLeft）和「跳過」按鈕；數值由 paintRest() 更新。
   const restCard = () => `
     <div class="card stack rest" role="status">
       <b>${esc(t.restTitle)}</b><p class="note">${esc(t.restBody)}</p>
@@ -916,8 +1167,15 @@
       <div><button type="button" class="btn small" data-action="skipRest">${esc(t.restSkip)}</button></div>
     </div>`;
 
+  // 面試頁（#interview）的畫面。
+  // 上方：題目進度（五個步驟小標籤）。左邊：AI 面試官頭像 + 使用者鏡頭、目前題目、作答區塊。
+  // 右邊：依狀態顯示「等候室」、「緊張提示」或「音樂播放中」卡片，下面是即時分析（四個小卡 + 綜合緊張程度條）。
+  // 最下面是「結束並看報告」按鈕。
   function viewInterview() {
+    // 目前要顯示的題目
     const cq = currentQuestion();
+    // 右側上方的卡片：量平靜心率中 → 等候室；panel 是 alert → 緊張提示（有心率資料時顯示高出幾 %）；
+    // panel 是 music → 閉環音樂播放卡片（模式、音源、音量滑桿、已播放時間、停止按鈕）；都不是 → 空白
     const side =
       HR.status === "rest" ? restCard() :
       state.panel === "alert" ? `
@@ -938,6 +1196,8 @@
           <div><button type="button" class="btn small" data-action="dismiss">${esc(t.stopMusic)}</button></div>
         </div>` :
       "";
+    // 進度標籤：已經過的題目標成 done、目前這題標成 now。
+    // 即時分析的四個小卡分別有 id：mEye（臉部朝向）、mExpr（表情）、mHr（心率）、mPace（語速），之後由程式更新數值。
     return `
     <div class="wrap" style="padding-top:24px">
       <div class="page-head">
@@ -971,7 +1231,15 @@
     </div>`;
   }
 
+  // ==================== 課堂報告頁（#present）====================
+  // 課堂報告頁的畫面，分成兩個階段（talk = 報告中、qa = 教授提問）：
+  // talk 階段：上方是「投影片」樣式的卡片（課程主題、提示、已報告時間）。
+  //   如果還在暖身（PRES.warm === "ask"），下面先問「你們是第幾組？」並顯示作答區；
+  //   暖身完就顯示「AI 正在聆聽」說明、報告逐字稿，以及「我講完了，開始提問」按鈕（教授出題中時按鈕會停用）。
+  // qa 階段：教授頭像 + 問題清單（目前這題會標示 on）+「重新報告」按鈕，下面是作答區。
+  // 右側：等候室卡片（量平靜心率時）、小鏡頭畫面、即時分析（眼神接觸、表情、語速、心率）。
   function viewPresent() {
+    // talk：是否在報告階段
     const talk = state.phase === "talk";
     return `
     <div class="wrap" style="padding-top:24px">
@@ -1015,27 +1283,33 @@
     </div>`;
   }
 
-  // ---------- report data ----------
-  // Sample data: shown on the "sample report" link and until a practice run has been recorded.
-  // One sample every 30 s. PHASE = question number at each sample.
-  // music = sample range where relaxing music played in the background (the interview kept going).
+  // ==================== 9. 報告資料 ====================
+  // 範例資料：從首頁「看範例報告」打開時顯示，或在還沒有任何練習紀錄時顯示。
+  // 每 30 秒一個資料點。PHASE = 每個資料點當時是第幾題。
+  // music = 背景播放放鬆音樂的資料點範圍 [開始, 結束]（音樂播放時面試照常進行）。
   const SERIES = {
+    // 資料點的間隔（秒）
     stepSec: 30,
+    // 綜合緊張程度 0–100
     tension: [30, 34, 40, 46, 72, 88, 80, 62, 52, 48, 49, 52, 50],
+    // 心率 bpm
     hr: [80, 82, 85, 88, 95, 98, 95, 91, 88, 86, 87, 88, 87],
     music: [6, 10]
   };
   const PHASE = [1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5];
-  const SAMPLE_EXPR = [12, 22, 13, 12, 14, 15, 31, 29, 27, 13, 12, 14, 12];   // sample share of negative expressions (%)
-  // [icon, status] for each entry in t.stats; status 0 = on target, 1 = watch
+  const SAMPLE_EXPR = [12, 22, 13, 12, 14, 15, 31, 29, 27, 13, 12, 14, 12];   // 範例的負面表情比例（%）
+  // t.stats 每一項對應的 [圖示, 狀態]；狀態 0 = 達標、1 = 留意
   const STAT_META = [["eye", 0], ["pace", 1], ["filler", 1], ["heart", 1]];
 
-  // ---------- recording a practice run (kept in this browser tab only; nothing is uploaded) ----------
-  // Once per second during the interview or presentation (after the waiting room):
-  //   [heart rate (bpm) or null, share of negative expressions (0..1) or null, music (0 off, 1 relax, 2 focus), segment]
-  // segment = question index in an interview; 0 presenting / 1 Q&A in a presentation.
+  // ---------- 錄下一次練習（只存在這個瀏覽器分頁裡，不會上傳）----------
+  // 面試或報告進行中（等候室之後），每秒記一筆資料：
+  //   [心率（bpm）或 null, 負面表情比例（0～1）或 null, 音樂（0 關、1 放鬆、2 專注）, 段落, 臉是否正對鏡頭（1 / 0 / null）]
+  // 段落 = 面試時是第幾題（從 0 算）；報告時 0 = 報告中、1 = 問答。
+  // 存在 sessionStorage（分頁關掉就會清除）時用的名稱
   const RUN_KEY = "coach-last-run";
+  // REC：run 是目前正在錄的這次練習，timer 是每秒記錄的計時器編號
   const REC = { run: null, timer: 0 };
+  // 開始錄這次練習：記下模式、開始時間、領域與職缺、平靜心率與表情基準，然後每秒呼叫 recordTick()
   function startRecording() {
     stopRecording();
     REC.run = {
@@ -1044,49 +1318,64 @@
     };
     REC.timer = setInterval(recordTick, 1000);
   }
+  // 每秒執行一次：收集當下的心率、表情、音樂、段落、臉部朝向，加進 samples；每 10 筆存一次
   function recordTick() {
     const r = REC.run;
     if (!r) return;
-    if (r.exprBase === null && expr.baseline !== null) r.exprBase = expr.baseline;   // expression warm-up finished later
+    if (r.exprBase === null && expr.baseline !== null) r.exprBase = expr.baseline;   // 表情暖身比較晚完成時，補上基準值
+    // 負面表情比例：表情模型正在運作、有看到臉、有機率結果時才算，否則 null（沒有資料）
     const neg = expr.status === "live" && expr.face && expr.probs ? negativeShare(expr.probs) : null;
+    // 音樂狀態：正在播放時依模式記 1（放鬆）或 2（專注），沒播放記 0
     const music = musicTick && MUS.mode ? (MUS.mode === "relax" ? 1 : 2) : 0;
+    // 段落：報告模式看階段，面試模式看第幾題
     const seg = r.kind === "present" ? (state.phase === "talk" ? 0 : 1) : questionNo();
+    // 臉部朝向：表情模型運作中才記；沒看到臉記 0，有看到臉時依 facing 記 1（正對）或 0
     const eye = expr.status === "live" || expr.status === "warm" ? (expr.face ? (expr.facing === null ? null : expr.facing ? 1 : 0) : 0) : null;
+    // 心率取到小數 1 位、表情比例取到小數 3 位，減少存檔大小
     r.samples.push([HR.hr === null ? null : Math.round(HR.hr * 10) / 10, neg === null ? null : Math.round(neg * 1000) / 1000, music, seg, eye]);
     if (r.samples.length % 10 === 0) saveRun();
   }
+  // 把目前的紀錄存進 sessionStorage（轉成 JSON 文字）
   function saveRun() {
     if (!REC.run) return;
-    try { sessionStorage.setItem(RUN_KEY, JSON.stringify(REC.run)); } catch (e) { /* storage blocked: the report shows the sample */ }
+    try { sessionStorage.setItem(RUN_KEY, JSON.stringify(REC.run)); } catch (e) { /* 瀏覽器不允許儲存：報告頁會改顯示範例資料 */ }
   }
+  // 停止錄製：停掉計時器、最後存一次、清掉目前的紀錄
   function stopRecording() {
     clearInterval(REC.timer);
     REC.timer = 0;
     saveRun();
     REC.run = null;
   }
+  // 讀出最近一次存下的練習紀錄；沒有或讀取失敗回傳 null
   function lastRun() {
     try { return JSON.parse(sessionStorage.getItem(RUN_KEY)); } catch (e) { return null; }
   }
 
-  // ---------- report model: the same shape for sample and recorded data ----------
-  //   c1 = first chart (sample: overall nervousness; recorded: share of negative expressions, %), hr = heart rate,
-  //   expr = negative expressions % (for the cross-check), modes = music at each point, segs = question / phase at each point
+  // ---------- 報告模型：範例資料和實際紀錄都整理成同一種格式，報告頁才能用同一套程式畫 ----------
+  //   c1 = 第一張圖的數值（範例：綜合緊張程度；實際紀錄：負面表情比例 %）、hr = 心率、
+  //   expr = 負面表情 %（交叉比對用）、modes = 每個點的音樂狀態、segs = 每個點是第幾題／哪個階段
+  // BIN_SEC：實際紀錄每 10 秒合成一個點；WIN_SEC：交叉比對每 30 秒一個區間
   const BIN_SEC = 10, WIN_SEC = 30;
+  // 平均值；空陣列回傳 null
   const avg = (a) => (a.length ? a.reduce((sum, v) => sum + v, 0) / a.length : null);
+  // 只留下有值的項目（去掉 null 和 undefined）
   const known = (a) => a.filter((v) => v !== null && v !== undefined);
+  // 找出陣列中出現次數最多的值（眾數）
   function mostCommon(a) {
     const c = new Map();
     a.forEach((v) => c.set(v, (c.get(v) || 0) + 1));
     return [...c].sort((p, q) => q[1] - p[1])[0][0];
   }
-  // consecutive runs of equal values: [[value, first index, last index], ...]
+  // 找出連續相同的值，回傳 [[值, 第一個位置, 最後一個位置], ...]
+  // 例如 [0,0,1,1,1,0] → [[0,0,1],[1,2,4],[0,5,5]]（用來畫音樂播放的色帶）
   function runsOf(a) {
     const out = [];
     a.forEach((v, i) => { const last = out[out.length - 1]; if (last && last[0] === v) last[2] = i; else out.push([v, i, i]); });
     return out;
   }
 
+  // 範例報告用的模型（real: false），資料來自上面的 SERIES、PHASE、SAMPLE_EXPR
   function sampleModel() {
     return {
       real: false, kind: "interview", stepSec: SERIES.stepSec, n: SERIES.hr.length,
@@ -1095,19 +1384,24 @@
       segs: PHASE.map((q) => q - 1)
     };
   }
-  // Recorded run -> one point per 10 s (a point needs at least 3 good readings). null when there is too little data.
+  // 把實際錄到的練習紀錄 → 每 10 秒一個點（一個點至少要有 3 筆有效讀數，否則是 null）。
+  // 資料太少時（不到 30 秒，或心率和表情的有效讀數都不到 20 筆）回傳 null，報告頁就不畫圖。
   function realModel(run) {
     if (!run || !Array.isArray(run.samples) || run.samples.length < 30) return null;
     const S = run.samples;
     if (known(S.map((x) => x[0])).length < 20 && known(S.map((x) => x[1])).length < 20) return null;
+    // 每 10 筆（10 秒）切成一組
     const bins = [];
     for (let i = 0; i < S.length; i += BIN_SEC) bins.push(S.slice(i, i + BIN_SEC));
+    // 一組裡第 k 個欄位的平均（乘上 scale 後取到小數 1 位）；有效讀數少於 3 筆就當作沒有資料
     const mean = (b, k, scale) => {
       const v = known(b.map((x) => x[k]));
       return v.length >= 3 ? Math.round(avg(v) * scale * 10) / 10 : null;
     };
+    // 負面表情比例換成百分比（0～1 → 0～100）
     const exprPct = bins.map((b) => mean(b, 1, 100));
     const exprBase = run.exprBase === null || run.exprBase === undefined ? null : Math.round(run.exprBase * 1000) / 10;
+    // 音樂狀態和段落用「這 10 秒裡最常出現的值」
     return {
       real: true, kind: run.kind, run, stepSec: BIN_SEC, n: bins.length,
       c1: exprPct, c1Base: exprBase, hr: bins.map((b) => mean(b, 0, 1)),
@@ -1117,21 +1411,29 @@
       segs: bins.map((b) => mostCommon(b.map((x) => x[3])))
     };
   }
+  // 段落名稱：報告模式是「報告中／AI 提問」，面試模式是 Q1、Q2…
   const segName = (M, g) => (M.kind === "present" ? (g === 0 ? t.phase1 : t.phase2) : "Q" + (g + 1));
+  // 音樂模式名稱：1 = 放鬆、2 = 專注、0 = 空字串
   const modeName = (m) => (m === 1 ? t.modeRelax : m === 2 ? t.modeFocus : "");
+  // 第 i 個點的完整標籤，例如「Q3・放鬆」（有音樂才加上模式）
   const stageLabel = (M, i) => segName(M, M.segs[i]) + (M.modes[i] ? t.sep + modeName(M.modes[i]) : "");
+  // 找出陣列中最大值的位置（略過 null）；全部都是 null 時回傳 -1
   function peakIndex(vals) {
     let pk = -1;
     vals.forEach((v, i) => { if (v !== null && (pk < 0 || v > vals[pk])) pk = i; });
     return pk;
   }
 
-  // Two separate charts on purpose: never put two different units on one y-axis.
+  // 定義報告頁的兩張折線圖（標題、說明、數值、虛線基準、y 軸範圍與刻度）。
+  // 故意分成兩張圖：不同單位（% 和 bpm）絕不放在同一個 y 軸上，避免誤讀。
   function chartDefs(M) {
+    // 預設的 y 軸範圍（範例資料用）：第一張 0–100，心率 70–100
     let c1 = { min: 0, max: 100, ticks: [0, 50, 100] }, hr = { min: 70, max: 100, ticks: [70, 85, 100] };
     if (M.real) {
+      // 實際資料：表情圖的上限取「最大值 + 5」無條件進位到 10 的倍數，介於 20～100 之間
       const top = Math.min(100, Math.max(20, Math.ceil((Math.max(0, M.c1Base || 0, ...known(M.c1)) + 5) / 10) * 10));
       c1 = { min: 0, max: top, ticks: [0, top / 2, top] };
+      // 心率圖：依實際最低／最高值（含平靜心率）上下各留 3 bpm，對齊到 5 的倍數，至少相差 10
       const hv = known(M.hr.concat([M.hrBase]));
       if (hv.length) {
         const lo = Math.floor((Math.min(...hv) - 3) / 5) * 5;
@@ -1147,30 +1449,43 @@
     ];
   }
 
-  // ---------- expression vs. heart rate, every 30 s ----------
-  // inside = heart rate >= resting x 1.10 (the closed loop's relax threshold); outside = negative expressions
-  // >= warm-up + 8 percentage points (the same step as "a bit tense" on the live tile).
+  // ==================== 10. 表情 vs 心率：每 30 秒交叉比對一次 ====================
+  // 內心緊張（inner）= 心率 ≥ 平靜心率 × 1.10（和閉環音樂切到「放鬆」的門檻相同）；
+  // 看起來緊張（outer）= 負面表情比例 ≥ 暖身時 + 8 個百分點（和即時分析小卡「略緊繃」的級距相同）。
+  // 回傳每個 30 秒區間的結果 [{ a 開始點, b 結束點, hrUp 心率升高比例, faceUp 負面表情增加量, seg 段落, kind 類型 }]；
+  // 沒有基準值或有效區間少於 2 個時回傳 null。
   function mixWindows(M) {
     if (M.hrBase === null || M.exprBase === null) return null;
+    // per：一個 30 秒區間包含幾個資料點（實際資料每點 10 秒 → 3 點）
     const per = Math.max(1, Math.round(WIN_SEC / M.stepSec)), out = [];
     for (let a = 0; a < M.n; a += per) {
+      // b：區間最後一點；need：這個區間至少要有幾個有效讀數（最多 2）
       const b = Math.min(M.n, a + per) - 1, need = Math.min(2, b - a + 1);
       const hv = known(M.hr.slice(a, b + 1)), ev = known(M.expr.slice(a, b + 1));
+      // 心率或表情的資料不夠就跳過這個區間
       if (hv.length < need || ev.length < need) continue;
+      // hrUp：心率比平靜時高出的比例（0.1 = 10%）；faceUp：負面表情比暖身時多幾個百分點
       const hrUp = avg(hv) / M.hrBase - 1, faceUp = avg(ev) - M.exprBase;
       const inner = hrUp >= 0.10, outer = faceUp >= 8;
+      // 分類：兩者都是 → both、只有心率 → inner、只有表情 → outer、都不是 → calm
       out.push({ a, b, hrUp, faceUp, seg: M.segs[a], kind: inner && outer ? "both" : inner ? "inner" : outer ? "outer" : "calm" });
     }
     return out.length >= 2 ? out : null;
   }
 
+  // 產生報告頁「表情與心率交叉比對」區塊的 HTML：
+  // 四種狀態各佔多少 % 的時間（四個小卡），再列出最多 6 個「內外不一致」（inner 或 outer）的時段。
   function mixSection(M) {
     const W = mixWindows(M), K = t.mixKinds;
     let body;
+    // 沒辦法比對：顯示說明文字
     if (!W) body = `<p class="note">${esc(t.mixNone)}</p>`;
     else {
+      // 某種狀態佔所有區間的百分比
       const share = (k) => Math.round((100 * W.filter((w) => w.kind === k).length) / W.length);
+      // 數字前面加上正負號，例如 +12%、-3 個百分點
       const signed = (v, unit) => (v >= 0 ? "+" : "") + Math.round(v) + unit;
+      // 四個狀態小卡；下面的 moments 是值得注意的時段清單（時間範圍、段落、類型、心率與表情變化）
       const tiles = ["both", "inner", "outer", "calm"].map((k) => `
         <div class="mix-tile mix-${k}"><b>${esc(K[k][0])}</b><span class="mix-p">${esc(t.mixShare.replace("{p}", share(k)))}</span><p>${esc(K[k][1])}</p></div>`).join("");
       const moments = W.filter((w) => w.kind === "inner" || w.kind === "outer").slice(0, 6);
@@ -1187,6 +1502,8 @@
       </section>`;
   }
 
+  // ==================== 11. 報告頁（#report）====================
+  // 圖示庫：每個名稱對應一段 SVG 路徑（只有內容，外框 <svg> 由下面的 icon() 加上）
   const ICONS = {
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     pace: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/>',
@@ -1202,22 +1519,30 @@
     ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     warn: '<path d="M12 6v8M12 18.5h.01"/>'
   };
+  // 產生一個圖示：k 是 ICONS 裡的名稱，size 是像素大小（小於 16 時線條畫粗一點，才看得清楚）
   const icon = (k, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${size < 16 ? 3 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 
-  // Ticked radial gauge: 270° arc, filled ticks go light -> dark in the accent hue (one hue, no rainbow).
+  // 總分的「刻度式圓形儀表」：一段 270° 的圓弧，由 45 條短線組成；
+  // 分數範圍內的短線會亮起，顏色由淺到深都是同一個主題色（只用一種色相，不用彩虹色）。
+  // score：0–10 分。
   function gaugeSvg(score) {
+    // N：刻度總數；on：要亮起的刻度數；c：圓心座標（畫布 220×220 的正中央）
     const N = 45, on = Math.round((score / 10) * N), c = 110;
     let ticks = "";
     for (let k = 0; k < N; k++) {
+      // 第 k 條刻度的角度：從 135° 開始，平均分佈到 135° + 270°（換成弧度）
       const a = ((135 + (k * 270) / (N - 1)) * Math.PI) / 180;
+      // 半徑 r 處的 x、y 座標（用三角函數 cos / sin 算）
       const p = (r) => `${(c + r * Math.cos(a)).toFixed(1)}`;
       const q = (r) => `${(c + r * Math.sin(a)).toFixed(1)}`;
+      // 亮起的刻度：用 CSS color-mix 把主題色從 30% 調到 100% 濃度，做出漸層
       const mix = k < on ? ` style="stroke:color-mix(in oklab, var(--accent) ${Math.round(30 + (70 * k) / Math.max(1, on - 1))}%, var(--accent-ring))"` : "";
       ticks += `<line class="${k < on ? "g-on" : "g-off"}" x1="${p(86)}" y1="${q(86)}" x2="${p(104)}" y2="${q(104)}"${mix}/>`;
     }
     return `<svg viewBox="0 0 220 220" aria-hidden="true">${ticks}</svg>`;
   }
 
+  // 產生一張統計小卡的 HTML。s = [名稱, 數值, 說明]；meta = [圖示名稱, 狀態]，狀態 1 顯示「留意」，0 顯示「達標」
   function statTile(s, meta) {
     const warn = meta[1] === 1;
     return `
@@ -1232,15 +1557,19 @@
       </div>`;
   }
 
+  // 產生一張圖表卡片的外框 HTML（標題、說明、空的繪圖區 ch-plot 和提示框 ch-tip）。
+  // 圖本身要等卡片放進網頁、知道實際寬度後，才由 drawChart() 畫進去。
   const chartCard = (c) => `
     <div class="ch-card">
       <div><b>${esc(c.title)}</b><span class="muted" style="display:block">${esc(c.sub)}</span></div>
       <div class="ch-box" data-chart="${c.key}"><div class="ch-plot"></div><div class="ch-tip" hidden></div></div>
     </div>`;
 
-  // Charts are drawn after render at the container's real pixel width, so text never scales down.
-  let RM = null, RCH = [];     // report model and chart definitions on screen
+  // 圖表在 render() 之後才依容器的實際像素寬度來畫，這樣圖上的文字不會被縮小。
+  let RM = null, RCH = [];     // 目前畫面上的報告模型（RM）和圖表定義（RCH）
+  // charts：每張已畫好的圖的資訊（給滑鼠／鍵盤互動用）；cur：目前標示的是第幾個點（-1 = 沒有）
   let charts = [], cur = -1;
+  // 找出報告頁上所有 data-chart 的容器，一一畫出對應的圖
   function drawReportCharts() {
     charts = [];
     document.querySelectorAll("[data-chart]").forEach((box) => {
@@ -1249,23 +1578,35 @@
     });
   }
 
+  // 用 SVG 畫一張折線圖。box：圖表容器；c：圖表定義（chartDefs 的一項）；M：報告模型。
+  // 圖上依序畫：音樂色帶 → 水平格線與刻度 → 虛線基準 → 底部段落名稱 → 折線與填色 → 最高點標示。
+  // 回傳這張圖的位置資訊，讓滑鼠或鍵盤可以查看每個點的數值。
   function drawChart(box, c, M) {
     const plot = box.querySelector(".ch-plot"), tip = box.querySelector(".ch-tip");
+    // w、h：圖的寬高；L、R、T、B：左、右、上、下留白（放刻度文字用）
     const w = Math.max(260, Math.floor(plot.clientWidth)), h = 210, L = 34, R = 12, T = 28, B = 30;
+    // n：點的數量；span：可畫線的寬度；step：相鄰兩點的水平距離
     const vals = c.vals, n = M.n, span = w - L - R, step = n > 1 ? span / (n - 1) : 0;
+    // x(i)：第 i 點的 x 座標（只有 1 點時放中間）
     const x = (i) => (n > 1 ? L + i * step : L + span / 2);
+    // y(v)：數值 v 的 y 座標（先限制在 min～max 之間；SVG 的 y 往下變大，所以要用 1 減）
     const y = (v) => T + (1 - (Math.min(c.max, Math.max(c.min, v)) - c.min) / (c.max - c.min)) * (h - T - B);
+    // pk：最高點的位置
     const pk = peakIndex(vals);
-    // the line breaks where there was no reliable reading
+    // 沒有可靠讀數（null）的地方，線會斷開：找出連續有值的片段，各畫一段
     const pieces = runsOf(vals.map((v) => v !== null)).filter((r) => r[0]);
+    // 第 a～b 點的座標字串清單，例如 ["34.0,120.5", ...]
     const pts = (a, b) => { const out = []; for (let i = a; i <= b; i++) out.push(`${x(i).toFixed(1)},${y(vals[i]).toFixed(1)}`); return out; };
-    // music bands: relax and focus in different colors, half a step wider on each side
+    // 音樂色帶：放鬆和專注用不同顏色，左右各多出半個間距；夠寬（> 44 像素）時在色帶裡寫上模式名稱
     const band = ([m, a, b]) => {
       const x0 = Math.max(L, x(a) - step / 2), x1 = Math.min(w - R, x(b) + step / 2);
       return `<rect class="${m === 1 ? "ch-relax" : "ch-focus"}" x="${x0.toFixed(1)}" y="${T - 12}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${h - B - T + 12}" rx="6"/>`
         + (x1 - x0 > 44 ? `<text class="ch-tick ch-halo" x="${(x0 + 6).toFixed(1)}" y="${h - B - 8}">${esc(modeName(m))}</text>` : "");
     };
+    // 有沒有基準值（暖身／等候室時的數值），有的話畫一條虛線
     const hasBase = c.base !== null && c.base !== undefined;
+    // 組出整張 SVG 圖放進繪圖區（只有一點的片段畫成圓點，多點的畫成折線加下方填色；
+    // 完全沒有資料時在中間顯示「這段時間沒有可靠的讀數」）
     plot.innerHTML = `
       <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" tabindex="0" role="img" aria-label="${esc(c.alt)}">
         ${runsOf(M.modes).filter((r) => r[0]).map(band).join("")}
@@ -1280,17 +1621,25 @@
           : `<text class="ch-empty" x="${L + span / 2}" y="${h / 2}" text-anchor="middle">${esc(t.chartEmpty)}</text>`}
         <g class="ch-cross" style="display:none"><line y1="${T - 12}" y2="${h - B}"/><circle class="ch-dot" r="5"/></g>
       </svg>`;
+    // 上面最後的 ch-cross 是「十字準線」（一條直線 + 圓點），平常隱藏，滑鼠移上去才顯示
     const svg = plot.querySelector("svg");
+    // 這張圖的資訊，給 showAt() 使用
     const ch = { svg, tip, x, y, c, w };
+    // 把位置限制在 0 ～ n-1 之間
     const clampI = (i) => Math.max(0, Math.min(n - 1, i));
+    // 用鍵盤操作時，從最高點開始
     const start = pk < 0 ? 0 : pk;
+    // 滑鼠（或觸控筆）移動：把滑鼠的 x 位置換算成最接近的資料點
     svg.addEventListener("pointermove", (e) => {
       const px = e.clientX - svg.getBoundingClientRect().left;
       showAt(clampI(n > 1 ? Math.round((px - L) / step) : 0), ch);
     });
+    // 滑鼠離開或失去焦點：藏起十字準線
     svg.addEventListener("pointerleave", hideCross);
+    // 用 Tab 鍵選到圖表時：顯示上次的位置（或最高點）
     svg.addEventListener("focus", () => showAt(cur < 0 ? start : clampI(cur), ch));
     svg.addEventListener("blur", hideCross);
+    // 鍵盤左右鍵：往前／往後移一個點（無障礙設計：不用滑鼠也能看數值）
     svg.addEventListener("keydown", (e) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       e.preventDefault();
@@ -1299,11 +1648,14 @@
     return ch;
   }
 
+  // 第 i 點的數值文字（取到小數 1 位）；沒有資料顯示「—」
   const cellText = (c, i) => (c.vals[i] === null ? "—" : String(Math.round(c.vals[i] * 10) / 10));
 
-  // Crosshair moves in both charts together; one tooltip (in the hovered chart) lists both values.
+  // 在第 i 個點顯示十字準線：兩張圖的準線一起移動；只有滑鼠所在的那張圖（owner）顯示提示框，
+  // 提示框裡同時列出兩張圖在這個時間點的數值。
   function showAt(i, owner) {
     cur = i;
+    // 每張圖：移動準線到第 i 點；該點沒有資料就藏起圓點
     charts.forEach((ch) => {
       const g = ch.svg.querySelector(".ch-cross"), cx = ch.x(i), v = ch.c.vals[i];
       g.style.display = "";
@@ -1314,21 +1666,27 @@
       if (v !== null) { d.setAttribute("cx", cx); d.setAttribute("cy", ch.y(v)); }
       ch.tip.hidden = ch !== owner;
     });
+    // 小工具：建立一個 HTML 元素（用 textContent 放文字，比較安全）
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    // 小工具：提示框的一列（色塊、數值、圖名）
     const row = (val, name) => { const r = el("div", "ch-tip-r"); r.append(el("i"), el("b", null, val), el("span", null, name)); return r; };
+    // 提示框內容：標題是「段落・時間」，下面每張圖一列
     const tip = owner.tip;
     tip.replaceChildren(
       el("div", "ch-tip-h", `${stageLabel(RM, i)} · ${fmt(i * RM.stepSec)}`),
       ...RCH.map((c) => row(c.vals[i] === null ? "—" : cellText(c, i) + c.unit, c.title))
     );
+    // 提示框放在準線右邊；超出圖的右邊界就改放左邊
     let left = owner.x(i) + 14;
     if (left + tip.offsetWidth > owner.w) left = owner.x(i) - 14 - tip.offsetWidth;
     tip.style.left = Math.max(0, left) + "px";
   }
+  // 藏起所有圖的十字準線和提示框
   function hideCross() {
     charts.forEach((ch) => { ch.svg.querySelector(".ch-cross").style.display = "none"; ch.tip.hidden = true; });
   }
 
+  // 報告頁的副標題：報告模式是「課堂報告」；面試模式是「職缺名稱・模擬面試」
   function runTitle(run) {
     if (run.kind === "present") return t.reportSubP;
     const tr = t.tracks[run.track];
@@ -1336,15 +1694,21 @@
     return (job ? job + t.sep : "") + t.reportSubI;
   }
 
-  // The four tiles from a recorded run: [[label, value, note], [icon, 0 ok / 1 watch]]
+  // 用實際紀錄算出報告頁的統計小卡（四張生理數據 + speechStats 的三張說話數據），
+  // 每一張的格式：[[名稱, 數值, 說明], [圖示, 0 達標 / 1 留意]]
   function realStats(M) {
     const S = M.run.samples, base = M.hrBase, X = t.realStats, eb = M.run.exprBase;
+    // 平均心率：用每秒的原始資料算
     const hrs = known(S.map((x) => x[0]));
     const avgHr = hrs.length ? Math.round(avg(hrs)) : null;
+    // 最高心率：用每 10 秒平均後的點（比較不受單一雜訊影響）
     const pk = peakIndex(M.hr);
+    // 表情緊繃時間：負面表情比暖身時高出 8 個百分點以上的秒數比例
     const faces = S.filter((x) => x[1] !== null);
     const tense = eb !== null && eb !== undefined && faces.length ? Math.round((100 * faces.filter((x) => x[1] - eb > 0.08).length) / faces.length) : null;
+    // 放鬆、專注模式音樂各播了幾秒（每筆資料 = 1 秒）
     const relax = S.filter((x) => x[2] === 1).length, focus = S.filter((x) => x[2] === 2).length;
+    // 心率比平靜時高 10% 以上就算偏高（標成「留意」）
     const high = (v) => v !== null && base !== null && v > base * 1.1;
     return [
       [[X.avgHr, avgHr === null ? "—" : String(avgHr), base !== null ? t.stBase.replace("{b}", Math.round(base)) : t.stNoBase], ["heart", high(avgHr) ? 1 : 0]],
@@ -1354,9 +1718,13 @@
       ...speechStats(M.run)
     ];
   }
+  // 說話相關的三張統計小卡：臉正對鏡頭的比例（低於 60% 標成留意）、平均語速（不是「適中」就留意）、
+  // 贅字次數（8 次以上留意）。格式同 realStats。
   function speechStats(run) {
+    // 臉部朝向：至少要有 5 筆有效紀錄才計算
     const eyes = run.samples.map((x) => x[4]).filter((x) => x === 0 || x === 1);
     const eye = eyes.length >= 5 ? Math.round((100 * eyes.filter((x) => x === 1).length) / eyes.length) : null;
+    // 語速：所有作答文字的字數 ÷ 說話秒數 × 60 = 每分鐘幾字（至少說 10 秒、10 個字才算）
     const text = run.speech || "", sec = run.speechSec || 0;
     const pace = sec >= 10 && speechUnits(text) >= 10 ? Math.round((speechUnits(text) / sec) * 60) : null;
     const f = fillerStats(text);
@@ -1367,6 +1735,7 @@
     ];
   }
 
+  // 圖表下方的說明文字：心率最高是多少、出現在什麼時候（和平靜心率比較），以及背景音樂共播放多久
   function realCurveNote(M) {
     const pk = peakIndex(M.hr), parts = [];
     if (pk >= 0) {
@@ -1380,13 +1749,17 @@
     return parts.join(" ");
   }
 
-  // AI feedback for the answers of this session (/api/report). Fetched once, when the report opens.
+  // 向後端 /api/report 取得這次練習的 AI 回饋（只在打開報告頁時抓一次，結果存在 ses.report）。
+  // 回傳 null（範例報告或沒有作答時）、{ status: "loading" }、{ status: "ok", data } 或 { status: "fail", reason }。
   function aiReport(M) {
     const ses = state.session;
+    // 範例報告、沒有練習、或沒有回答任何題目：不需要 AI 回饋
     if (location.hash.includes("sample") || !ses || !ses.answers.length) return null;
     if (!ses.report) {
+      // 先標成載入中，避免重畫畫面時重複送出請求
       ses.report = { status: "loading" };
       const run = M && M.real ? M.run : null;
+      // 整理要給 AI 參考的統計數字（只有數字，沒有影像）：平均／平靜／最高心率、表情緊繃比例、音樂播放秒數
       const metrics = {};
       if (run) {
         const hrs = known(run.samples.map((x) => x[0]));
@@ -1398,9 +1771,10 @@
         if (faces.length && run.exprBase !== null && run.exprBase !== undefined) {
           metrics.tense_pct = (100 * faces.filter((x) => x[1] - run.exprBase > 0.08).length) / faces.length;
         }
-        metrics.music_sec = run.samples.filter((x) => x[2]).length;   // one sample per second
+        metrics.music_sec = run.samples.filter((x) => x[2]).length;   // 每秒一筆資料，所以筆數 = 秒數
       }
-      const f = state.form, shown = I18N[state.lang].tracks[f.track][1];   // report in the website language
+      const f = state.form, shown = I18N[state.lang].tracks[f.track][1];   // 報告使用網頁介面的語言
+      // 送出：練習編號、語言、領域、模式、課程主題、報告逐字稿（最多 3000 字）、職缺名稱、每題作答、統計數字
       fetch("api/report", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session_id: ses.id, lang: state.lang, track: I18N.en.tracks[f.track][0],
@@ -1408,62 +1782,86 @@
           job_label: f.job < shown.length ? shown[f.job] : "", answers: ses.answers, metrics }),
       })
         .then(async (res) => {
+          // 讀回應；成功且有逐題結果、而且不是 mock（範例）才算 ok，否則記下失敗原因
+          // （mock 代表後端沒有設定 AI 金鑰 → "no_ai_key"）
           const data = await res.json().catch(() => ({}));
           ses.report = res.ok && Array.isArray(data.questions) && !data.mock ? { status: "ok", data }
             : { status: "fail", reason: data.mock ? "no_ai_key" : data.reason || "HTTP " + res.status };
         })
+        // 網路錯誤（連不到後端）
         .catch(() => { ses.report = { status: "fail", reason: "offline" }; })
         .then(() => {
-          // the AI service is often just busy (429): try once more by itself before asking the user
+          // AI 服務常常只是暫時太忙（HTTP 429）：第一次失敗時，先自動等 8 秒再試一次，還是失敗才請使用者按「重新產生」
+          // （把 ses.report 設回 null 再重畫，aiReport() 就會重新送出）
           if (ses.report.status === "fail" && !ses.reportTries) {
             ses.reportTries = 1;
             ses.report = { status: "loading" };
             setTimeout(() => { ses.report = null; if (route() === "report" && state.session === ses) render(); }, 8000);
           }
+          // 還在報告頁、而且是同一次練習，才重畫畫面顯示結果
           if (route() === "report" && state.session === ses) render();
         });
     }
     return ses.report;
   }
 
-  // AI result -> the same rows the per-question view uses: [label, title, score, question, good, quote, improve, better, chips]
+  // 把 AI 的結果轉成和範例逐題回饋（t.qs）相同的格式，這樣可以共用同一套畫面：
+  // [題號標籤, 主題, 分數, 題目, 做得好的地方, 你說的原句, 可以改進, 改進版本, 標籤清單]
   function aiRows(data) {
     const ses = state.session;
     return data.questions.map((q) => {
+      // 找出這一題的作答紀錄，取得原本的題目文字
       const main = ses.answers.find((a) => a.question_id === q.question_id);
       return [t.qLabel.replace("{n}", q.stage) + (q.followed_up ? t.fuOnce : ""), q.title || "", (q.score || 0).toFixed(1),
         main ? main.question : "", q.good || "", q.quote || "", q.improve || "", q.rewrite || "", q.tags || []];
     });
   }
 
-  // A recorded run (this tab) is shown when there is one; "#report?sample" always shows the sample.
+  // 回饋報告頁（#report）的畫面。
+  // 這個分頁有錄到練習紀錄就顯示實際資料；網址是 "#report?sample" 時一律顯示範例資料。
   function viewReport() {
     const isSample = location.hash.includes("sample");
+    // real：實際資料的模型（資料太少時是 null）；M：實際模型，沒有就用範例模型
     const real = isSample ? null : realModel(lastRun());
     const M = real || sampleModel();
+    // ai：AI 回饋的狀態；aiOk：AI 回饋已成功取得
     const ai = aiReport(M);
     const aiOk = ai && ai.status === "ok";
-    // Sample content appears only on "#report?sample". A practice run without answers gets no score or
-    // feedback, and a run too short to measure gets no charts, instead of sample numbers that look real.
+    // 範例內容只會出現在 "#report?sample"。沒有作答的練習不給分數和回饋；太短、量不到資料的練習不畫圖，
+    // 而不是放上看起來像真的範例數字，以免誤導使用者。
+    // empty：不是範例、也沒有 AI 回饋（代表沒有作答）；showCharts：要不要畫圖
     const empty = !isSample && !ai;
     const showCharts = isSample || !!real;
+    // 逐題回饋的資料：AI 成功 → AI 結果；範例 → 範例題目；否則沒有
     const qrows = aiOk ? aiRows(ai.data) : isSample ? t.qs : [];
+    // 選到的題目超出範圍時，改選第一題
     if (state.sel >= qrows.length) state.sel = 0;
     const q = qrows[state.sel];
+    // 總分：AI 給的分數，範例則是 7.4；載入中顯示「…」，沒有分數顯示「—」
     const score = aiOk ? ai.data.total : 7.4;
     const loading = ai && ai.status === "loading";
     const scoreTxt = loading ? "…" : aiOk || isSample ? score : "—";
+    // 逐題回饋上方的提示：沒有作答 / AI 回饋產生中 / 失敗（附「重新產生」按鈕）
     const aiNote = !ai ? (empty ? `<p class="note">${esc(t.noAnswers)}</p>` : "")
       : ai.status === "loading" ? `<p class="note" role="status">${esc(t.aiLoading)}</p>`
       : ai.status === "fail" ? `<p class="note" role="status">${esc(t.aiFail.replace("{r}", ai.reason))}</p><div><button type="button" class="btn primary small" data-action="aiRetry">${esc(t.aiRetry)}</button></div>` : "";
+    // 記住目前的報告模型和圖表定義，render() 之後 drawReportCharts() 會用到
     RM = M; RCH = chartDefs(M); cur = -1;
+    // 「查看資料表」裡的每一列：時間、階段、第一張圖的數值、心率（給不方便看圖的人使用）
     const rows = Array.from({ length: M.n }, (_, i) => `<tr><td>${fmt(i * M.stepSec)}</td><td>${esc(stageLabel(M, i))}</td><td>${cellText(RCH[0], i)}</td><td>${cellText(RCH[1], i)}</td></tr>`).join("");
+    // 圖例：這次有出現的音樂模式（1 放鬆、2 專注）才列出來
     const used = [1, 2].filter((m) => M.modes.includes(m));
     const legend = used.length ? `<div class="ch-legend">${used.map((m) => `<span><i class="${m === 1 ? "relax" : "focus"}"></i>${esc(m === 1 ? t.legendRelax : t.legendFocus)}</span>`).join("")}</div>` : "";
+    // 統計小卡：實際資料用 realStats()，範例用 t.stats，其他情況不顯示
     const tiles = real ? realStats(M).map(([s, meta]) => statTile(s, meta)) : isSample ? t.stats.map((s, i) => statTile(s, STAT_META[i])) : [];
+    // 總評文字：AI 的摘要 / 範例摘要 / 沒有作答的說明，加上資料來源的備註
     const summary = aiOk ? `<p class="summary">${esc(ai.data.summary)}</p><p class="note">${esc(real ? t.realNoteAi : t.shortNoteAi)}</p>`
       : isSample ? `<p class="summary">${esc(t.summary)}</p>`
       : (empty ? `<p class="summary">${esc(t.noAnsHead)}</p>` : "") + (real ? `<p class="note">${esc(t.realNote)}</p>` : "");
+    // 報告頁版面由上到下：標題列（含「再練一次」）→ 總分儀表 + 總評 + 統計小卡 →
+    // 緊張程度與心率圖表（含圖例、說明、可展開的資料表）→ 表情與心率交叉比對 →
+    // 逐題回饋（左邊是題目按鈕清單，右邊是選到那題的詳細回饋：做得好的地方、可以改進、改進版本、標籤）。
+    // 改進版本裡有「〔請填入」或「[Fill in」時，多顯示一行提醒要換成自己的真實經驗。
     return `
     <div class="wrap stack report" style="gap:24px">
       <div class="page-head">
@@ -1522,30 +1920,42 @@
     </div>`;
   }
 
-  // ---------- top bar: logo, an explicit Home button (hidden on the home page), language switch ----------
+  // ==================== 12. 頂端列、render() 與換頁 ====================
+  // ---------- 頂端列：網站標誌、明確的「首頁」按鈕（在首頁時隱藏）、語言切換 ----------
+  // 頂端列寫在 index.html 裡，這裡只負責更新它的文字和狀態。
   function renderTopbar() {
+    // 有 data-i18n 屬性的元素，把文字換成目前語言（例如 data-i18n="brand" → t.brand）
     document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t[el.dataset.i18n]; });
     $("homeBtn").hidden = route() === "intro";
+    // 在 <body> 上標記目前是首頁或準備頁，讓 CSS 可以套用不同的版面
     document.body.classList.toggle("on-intro", route() === "intro");
     document.body.classList.toggle("on-prep", route() === "prep");
+    // 語言切換按鈕：目前語言的那顆標成 on（aria-pressed 讓螢幕閱讀器知道是按下狀態）
     document.querySelectorAll("[data-lang]").forEach((b) => {
       b.classList.toggle("on", b.dataset.lang === state.lang);
       b.setAttribute("aria-pressed", b.dataset.lang === state.lang);
     });
   }
 
-  // ---------- render ----------
+  // ---------- render：畫出目前的頁面 ----------
+  // 依網址決定要用哪個 viewXxx()，把它回傳的 HTML 放進 #app 容器，
+  // 再做「放進網頁之後」才能做的事：接上鏡頭影像、綁定簡報上傳、畫圖表、更新即時數值等。
   function render() {
     const r = route();
+    // 頁面名稱 → 產生畫面的函式；找不到就顯示首頁
     const views = { intro: viewIntro, setup: viewSetup, prep: viewPrep, interview: viewInterview, present: viewPresent, report: viewReport };
     const view = views[r] || viewIntro;
+    // 設定網頁語言（zh-Hant = 繁體中文），讓瀏覽器和螢幕閱讀器用正確的語言處理
     document.documentElement.lang = state.lang === "en" ? "en" : "zh-Hant";
     renderTopbar();
     $("app").innerHTML = view();
+    // 重畫後 <video> 是新的元素，要重新接上鏡頭串流
     const v = $("camVideo");
     if (v && state.camStream) v.srcObject = state.camStream;
+    // 簡報上傳：選好檔案後先清空 input（下次選同一個檔案也會觸發），再處理檔案
     const f = $("slideFile");
     if (f) f.addEventListener("change", () => { const file = f.files[0]; f.value = ""; handleSlides(file); });
+    // 各頁面的後續處理
     if (r === "report") drawReportCharts();
     if (r === "interview" || r === "present") { paintExprTile(); paintHr(); paintRest(); paintMusic(); }
     if (r === "interview" || r === "present") { paintTx(); paintSpeech(); ivShow(IVS.face); }
@@ -1553,99 +1963,127 @@
     if (r === "intro") { watchReveal(); updateHero(); }
   }
 
+  // 視窗大小改變時，在報告頁重畫圖表（等停止調整 0.15 秒後才畫，避免一直重畫）
   let resizeId = null;
   window.addEventListener("resize", () => {
     clearTimeout(resizeId);
     resizeId = setTimeout(() => { if (route() === "report") drawReportCharts(); }, 150);
   });
 
+  // 換頁時（網址的 # 改變）要做的事：先把上一頁的東西收乾淨（停止說話、聆聽、音樂、錄製），
+  // 再依新頁面開始需要的東西（計時器、語音辨識、等候室、出題…），最後畫出新頁面。
   function onRouteChange() {
     const r = route();
+    // 停掉上一頁可能還在進行的語音、錄音、音樂
     stopSpeaking();
     stopListening();
     stopMusic();
-    const live = r === "interview" || r === "present" || r === "prep";   // pages that keep the camera on
+    const live = r === "interview" || r === "present" || r === "prep";   // 這幾頁要保持鏡頭開著
     if (!live) stopCamera();
-    stopRecording();   // saved before the report reads it
+    stopRecording();   // 先存好紀錄，報告頁才讀得到
+    // 重設作答計時器
     clearInterval(timerId);
     seconds = 0;
+    // 離開練習相關頁面時，結束心率量測
     if (!live) endHeart();
     if (r === "interview" || r === "present") {
       if (r === "interview") state.panel = "none";
       if (r === "present") state.phase = "talk";
+      // 每秒加 1 並更新畫面上的計時
       timerId = setInterval(() => { seconds++; const el = $("timer"); if (el) el.textContent = fmt(seconds); }, 1000);
     }
     render();
+    // 回到頁面最上方
     window.scrollTo(0, 0);
-    // The interview and the presentation open in the waiting room: camera on, about 30 s of resting heart rate,
-    // then the interviewer reads the first question (or the presentation timer starts). Without a camera it skips ahead.
-    // Browsers only allow speech after the user has clicked something on the page;
-    // on a direct page load it fails quietly and "Read again" still works.
+    // 面試和報告都從等候室開始：開鏡頭、量大約 30 秒的平靜心率，然後面試官唸出第一題（或開始報告計時）。
+    // 沒有鏡頭時會直接跳過。
+    // 瀏覽器只允許在使用者點過網頁上的東西之後才發出語音；
+    // 如果是直接打開網址，語音會默默失敗，但「再唸一次題目」按鈕仍然可以用。
+    // 面試頁：確保有題目、重設作答狀態、載入語音辨識
     if (r === "interview") { ensureSession(); ANS.mode = "idle"; ANS.note = ""; loadStt(); }
+    // 報告頁：清掉上一次的報告內容、逐字稿和暖身狀態，重新開始
     if (r === "present") { state.session = null; PRES.talk = ""; PRES.warm = ""; PRES.group = null; STT.finals = []; STT.partial = ""; ANS.mode = "idle"; ANS.note = ""; loadStt(); }
+    // 準備頁：同時開始出題、進入等候室量心率、要求麥克風權限、下載語音辨識模型
     if (r === "prep") { PREP.restDone = false; PREP.handoff = false; ANS.mode = "idle"; loadStt(); fetchQuestions(); enterWaitingRoom(); askMic(); }
-    else if (r === "interview" && PREP.handoff) { PREP.handoff = false; afterRest(); }   // resting heart rate already measured
+    else if (r === "interview" && PREP.handoff) { PREP.handoff = false; afterRest(); }   // 從準備頁過來：平靜心率已經量好，直接開始
     else if (r === "interview" || r === "present") enterWaitingRoom();
   }
 
-  // ---------- camera ----------
+  // ==================== 13. 鏡頭 ====================
+  // 「開啟／關閉鏡頭」按鈕：開著就關掉，關著就打開並開始表情分析
   async function toggleCamera() {
     if (state.camStream) { stopCamera(); render(); return; }
     await openCamera();
     render();
     if (state.camStream) startExpression();
   }
-  // The camera is opened by the teammate's rPPG engine (1280x720, exposure locked), and the expression CNN
-  // reads the same stream from the visible video. If the rPPG module cannot load, a plain camera still works.
+  // 打開鏡頭。鏡頭由隊友的 rPPG（從影像量心率）引擎開啟（1280×720、鎖定曝光，心率訊號才穩定），
+  // 表情 CNN 則從畫面上的 <video> 讀同一個影像串流。如果 rPPG 模組載入失敗，就改用一般方式開鏡頭，照樣能用。
   async function openCamera() {
     try {
+      // 載入 rppg/coach.js，由它開鏡頭
       const m = await loadCoach();
       state.camStream = await m.startCamera();
       state.camError = false;
+      // 訂閱心率估計結果：每次有新的心率就呼叫 onHeart()（先取消舊的訂閱，避免重複）
       if (HR.off) HR.off();
       HR.off = m.onEstimate(onHeart);
       if (HR.status === "off") HR.status = "live";
     } catch (e) {
       console.warn("rPPG camera:", e);
+      // 使用者拒絕權限，或電腦沒有鏡頭：換方法也沒用，直接顯示錯誤
       if (e && (e.name === "NotAllowedError" || e.name === "NotFoundError")) { state.camError = true; return; }
+      // 其他錯誤（例如 rPPG 模組載入失敗）：改用瀏覽器一般的方式開鏡頭（這時沒有心率）
       try {
         state.camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         state.camError = false;
       } catch (e2) { state.camError = true; }
     }
   }
+  // 關閉鏡頭：停止表情分析、取消心率訂閱、關掉影像串流（鏡頭燈會熄滅）
   function stopCamera() {
     stopExpression();
     if (HR.off) { HR.off(); HR.off = null; }
+    // 記下關鏡頭時是否正在等候室量心率
     const wasResting = HR.status === "rest";
+    // 由 rPPG 引擎開的鏡頭交給它關；一般方式開的就逐一停止每個影像軌道
     if (coach && state.camStream) coach.stopCamera();
     else if (state.camStream) state.camStream.getTracks().forEach((tr) => tr.stop());
     state.camStream = null;
     HR.hr = null;
-    // camera turned off in the waiting room: go on to the question without a baseline
+    // 在等候室時關掉鏡頭：沒有平靜心率基準，直接進入題目
     if (wasResting) finishRest(true);
     else if (HR.status === "live") HR.status = "off";
   }
 
-  // ---------- expression analysis: our own CNN, run in the browser ----------
-  // camera frame -> MediaPipe face detector -> square face crop, grayscale, 48x48
-  //   -> expression CNN (models/expression_cnn.onnx, trained with cnn/train_expression_cnn.ipynb) -> 7 probabilities
-  // Everything runs on this device; no frame is uploaded. The libraries load only when the camera turns on.
-  // Tension = share of negative expressions (angry + disgust + fear + sad + contempt) compared with the user's own warm-up.
-  // Single negative classes are weak (FERPlus test: fear 35%, disgust 17%, contempt ~0%), so they are never used on their own.
+  // ==================== 14. 表情分析：我們自己訓練的 CNN，在瀏覽器裡執行 ====================
+  // 流程：鏡頭畫面 → MediaPipe 臉部偵測器（找出臉在哪裡）→ 以臉為中心裁成正方形、轉灰階、縮成 48×48
+  //   → 表情 CNN（卷積神經網路，models/expression_cnn.onnx，用 cnn/train_expression_cnn.ipynb 訓練）→ 每種表情的機率
+  //   （7 種表情；如果用的是 FERPlus 版本的模型，會多一種「輕蔑」，共 8 種）。
+  // 全部在這台裝置上執行，不會上傳任何畫面。這些函式庫只在鏡頭打開時才下載。
+  // 緊繃程度 = 負面表情（生氣 + 厭惡 + 害怕 + 難過 + 輕蔑）的機率加總，再和使用者自己暖身時的數值比較。
+  // 單一負面類別的辨識不太準（FERPlus 測試：害怕 35%、厭惡 17%、輕蔑約 0%），所以從不單獨使用某一類。
+  // onnxruntime-web（在瀏覽器執行 ONNX 格式模型的函式庫）的 CDN 網址
   const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+  // MediaPipe 視覺工具（Google 的臉部偵測等）的 CDN 網址
   const MP_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+  // MediaPipe 臉部偵測模型檔（BlazeFace 短距離版，適合鏡頭前的臉）
   const FACE_MODEL = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
-  const NEGATIVE = ["angry", "disgust", "fear", "sad", "contempt"];   // "contempt" exists only in the FERPlus model
-  const EXPR_FPS = 4;            // analyses per second
-  const WARMUP_MS = 15000;       // first 15 s with a face = the user's baseline
+  const NEGATIVE = ["angry", "disgust", "fear", "sad", "contempt"];   // 算作負面的表情；"contempt"（輕蔑）只有 FERPlus 模型才有
+  const EXPR_FPS = 4;            // 每秒分析幾次
+  const WARMUP_MS = 30000;       // 看到臉之後的前 30 秒（和準備頁量平靜心率的時間一樣） = 使用者自己的表情基準
+  // 表情分析的所有狀態：
+  // ready 載入中的 Promise、session ONNX 模型、detector 臉部偵測器、meta 標籤與輸入設定、crop 裁切用的畫布、
+  // running 是否在執行、timer 下次分析的計時器、status 狀態、probs 平滑後的各表情機率、face 臉的位置、
+  // baseline 暖身時的負面表情比例、warm 暖身期間收集的數值、warmStart 暖身開始時間、facing 臉是否正對鏡頭
   const expr = {
     ready: null, session: null, detector: null, meta: null, crop: null,
-    running: false, timer: 0, status: "off",   // off | loading | fail | warm | live
+    running: false, timer: 0, status: "off",   // 狀態：off 關閉 | loading 載入中 | fail 失敗 | warm 暖身中 | live 正常分析
     probs: null, face: null, baseline: null, warm: [], warmStart: 0, facing: null,
   };
-  window.coachExpression = expr;   // for checking in the browser console
+  window.coachExpression = expr;   // 掛到 window 上，方便在瀏覽器主控台檢查
 
+  // 動態載入一個外部 JavaScript 檔（加一個 <script> 標籤），載入完成或失敗時通知（回傳 Promise）
   function loadScript(src) {
     return new Promise((res, rej) => {
       const el = document.createElement("script");
@@ -1654,17 +2092,22 @@
     });
   }
 
+  // 載入表情分析需要的所有東西（只載入一次，之後直接回傳同一個 Promise）：
+  // onnxruntime-web、表情標籤檔、表情 CNN 模型、MediaPipe 臉部偵測器。
   function loadExpression() {
     if (expr.ready) return expr.ready;
     expr.ready = (async () => {
+      // 1. 載入 onnxruntime-web，設定它的 WebAssembly（瀏覽器裡跑得很快的程式格式）檔案位置
       if (!window.ort) await loadScript(ORT_URL + "ort.wasm.min.js");
       ort.env.wasm.wasmPaths = ORT_URL;
-      ort.env.wasm.numThreads = 1;   // single thread: works without cross-origin isolation headers
+      ort.env.wasm.numThreads = 1;   // 只用單執行緒：這樣網站不需要設定跨來源隔離（cross-origin isolation）標頭也能執行
+      // 2. 同時下載：標籤設定檔、CNN 模型、MediaPipe 視覺函式庫
       const [meta, session, vision] = await Promise.all([
         fetch("models/expression_labels.json").then((r) => { if (!r.ok) throw new Error("labels " + r.status); return r.json(); }),
         ort.InferenceSession.create("models/expression_cnn.onnx", { executionProviders: ["wasm"] }),
         import(MP_URL + "/vision_bundle.mjs"),
       ]);
+      // 3. 建立臉部偵測器：用 CPU 執行、VIDEO 模式（連續影格）、信心度至少 0.5 才算找到臉
       const fileset = await vision.FilesetResolver.forVisionTasks(MP_URL + "/wasm");
       const detector = await vision.FaceDetector.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: FACE_MODEL, delegate: "CPU" },
@@ -1672,10 +2115,11 @@
       });
       Object.assign(expr, { meta, session, detector });
     })();
-    expr.ready.catch(() => { expr.ready = null; });   // allow a retry next time the camera turns on
+    expr.ready.catch(() => { expr.ready = null; });   // 載入失敗時清掉，下次開鏡頭可以再試一次
     return expr.ready;
   }
 
+  // 開始表情分析：重設狀態 → 載入模型 → 進入暖身並開始每秒 4 次的分析迴圈
   async function startExpression() {
     if (expr.running) return;
     Object.assign(expr, { running: true, status: "loading", probs: null, face: null, baseline: null, warm: [], warmStart: 0 });
@@ -1688,16 +2132,19 @@
       paintExprTile();
       return;
     }
-    if (!expr.running) return;   // camera was turned off while loading
+    if (!expr.running) return;   // 載入期間鏡頭已經被關掉：不用開始
     expr.status = "warm";
     tickExpression();
   }
 
+  // 停止表情分析並清掉結果
   function stopExpression() {
     clearTimeout(expr.timer);
     Object.assign(expr, { running: false, status: "off", probs: null, face: null });
   }
 
+  // 分析迴圈的一次：分析一張畫面 → 更新表情小卡 → 畫臉部框線 → 排定下一次。
+  // 下一次的等待時間會扣掉這次分析花的時間，讓頻率大約維持每秒 4 次。
   async function tickExpression() {
     if (!expr.running) return;
     const started = performance.now();
@@ -1707,51 +2154,65 @@
     expr.timer = setTimeout(tickExpression, Math.max(0, 1000 / EXPR_FPS - (performance.now() - started)));
   }
 
+  // 負面表情比例：把 p（各表情機率）中屬於 NEGATIVE 的那幾類加起來（0～1）
   const negativeShare = (p) => expr.meta.labels.reduce((sum, label, i) => sum + (NEGATIVE.includes(label) ? p[i] : 0), 0);
 
+  // 分析目前鏡頭的一張畫面：找臉 → 判斷臉是否正對鏡頭 → 裁出臉 → 丟進 CNN → 得到各表情機率 → 暖身時累積基準。
   async function analyzeFrame() {
     const video = $("camVideo");
     const r = route();
+    // 只在面試頁和報告頁分析；影片還沒準備好（readyState < 2 代表還沒有畫面）也先不做
     if ((r !== "interview" && r !== "present") || !video || video.readyState < 2 || !video.videoWidth) return;
+    // 步驟 1：用 MediaPipe 找出畫面中所有的臉
     const dets = expr.detector.detectForVideo(video, performance.now()).detections;
     if (!dets.length) { expr.face = null; expr.facing = false; return; }
+    // 有好幾張臉時，取面積最大的那張（通常是離鏡頭最近的使用者）
     const area = (d) => d.boundingBox.width * d.boundingBox.height;
     const det = dets.reduce((a, b) => (area(b) > area(a) ? b : a));
     const box = det.boundingBox;
-    // Eye contact estimate: the nose sits between the eyes when the face points at the camera (key points: right eye,
-    // left eye, nose tip, ...). This measures head direction, not where the eyes look.
+    // 步驟 2：估計「眼神接觸」：臉正對鏡頭時，鼻尖會在兩眼中間（關鍵點順序：右眼、左眼、鼻尖…）。
+    // 鼻尖偏離兩眼中點的距離小於眼距的 30% 就算正對。注意：這量的是頭的方向，不是眼睛實際看哪裡。
     const kp = det.keypoints || [];
     if (kp.length >= 3) {
       const eyeDist = Math.abs(kp[1].x - kp[0].x) || 1;
       expr.facing = Math.abs(kp[2].x - (kp[0].x + kp[1].x) / 2) / eyeDist < 0.3;
     } else expr.facing = null;
 
-    // square crop around the face with a small margin, close to how FER2013 faces are framed
+    // 步驟 3：以臉為中心裁出正方形，邊長是臉框的 1.15 倍（留一點邊），接近 FER2013 訓練資料裡臉的取景方式；
+    // 裁切範圍不能超出畫面
     const vw = video.videoWidth, vh = video.videoHeight;
     const side = Math.min(Math.max(box.width, box.height) * 1.15, vw, vh);
     const sx = Math.min(Math.max(0, box.originX + box.width / 2 - side / 2), vw - side);
     const sy = Math.min(Math.max(0, box.originY + box.height / 2 - side / 2), vh - side);
+    // 記下臉的位置（drawFaceBox() 畫框線時用）
     expr.face = { x: sx, y: sy, size: side, vw, vh };
 
+    // 步驟 4：準備 CNN 的輸入。S 是輸入大小（48），mean / std 是訓練時用的正規化數值，inputName 是模型輸入的名稱
     const { size: S, mean, std, name: inputName } = expr.meta.input;
+    // 第一次才建立一個 S×S 的隱藏畫布，之後重複使用；把臉縮小畫上去再讀出像素
     if (!expr.crop) expr.crop = Object.assign(document.createElement("canvas"), { width: S, height: S });
     const ctx = expr.crop.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(video, sx, sy, side, side, 0, 0, S, S);
     const px = ctx.getImageData(0, 0, S, S).data;
+    // 每個像素（RGBA 四個值）轉成灰階亮度 0～1（人眼對綠色最敏感，所以綠色權重最大），再做正規化
     const input = new Float32Array(S * S);
     for (let i = 0; i < S * S; i++) {
       const gray = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255;
       input[i] = (gray - mean) / std;
     }
+    // 步驟 5：執行 CNN。輸入形狀 [1, 1, S, S] = 1 張圖、1 個顏色通道（灰階）、S×S 像素
     const out = await expr.session.run({ [inputName]: new ort.Tensor("float32", input, [1, 1, S, S]) });
+    // 模型輸出的是 logits（還沒轉成機率的分數），用 softmax 換成加總為 1 的機率；
+    // 先減掉最大值再取 exp，是為了避免數字太大溢位
     const logits = Array.from(out[expr.meta.output.name].data);
     const top = Math.max(...logits);
     const exps = logits.map((v) => Math.exp(v - top));
     const total = exps.reduce((a, b) => a + b, 0);
     const p = exps.map((v) => v / total);
-    // smooth over roughly one second so the label does not flicker
+    // 平滑處理：新結果只佔 30%，舊結果佔 70%（大約平均最近一秒），表情標籤才不會一直跳動
     expr.probs = expr.probs ? expr.probs.map((v, i) => v * 0.7 + p[i] * 0.3) : p;
 
+    // 步驟 6：暖身期間收集負面表情比例，滿 30 秒後取平均當作這位使用者的基準，進入正常分析
     if (expr.status === "warm") {
       if (!expr.warmStart) expr.warmStart = performance.now();
       expr.warm.push(negativeShare(expr.probs));
@@ -1762,29 +2223,33 @@
     }
   }
 
-  // 0 relaxed, 1 a bit tense, 2 tense: how much more negative than this user's own warm-up
+  // 表情緊繃等級：0 放鬆、1 略緊繃、2 緊繃。看的是「比這位使用者自己暖身時負面多少」：
+  // 多 8 個百分點以上是略緊繃，多 20 個百分點以上是緊繃
   function exprLevel() {
     const d = negativeShare(expr.probs) - expr.baseline;
     return d > 0.2 ? 2 : d > 0.08 ? 1 : 0;
   }
 
+  // 目前機率最高的表情：回傳 { name 表情名稱（目前語言）, pct 機率百分比 }
   function topExpression() {
     const i = expr.probs.indexOf(Math.max(...expr.probs));
     return { name: t.expr.names[expr.meta.labels[i]] || expr.meta.labels[i], pct: Math.round(expr.probs[i] * 100) };
   }
 
-  // Writes the live result into the "Expression" tile; with the camera off, the sample value stays.
+  // 把即時表情結果寫進「表情」小卡；鏡頭關著時，保留原本的預設值不動。
   function paintExprTile() {
-    const pe = $("pExpr");   // presentation mode: one line in the side card
+    const pe = $("pExpr");   // 報告模式：右側卡片裡的一行文字
     if (pe && expr.status !== "off") {
       pe.textContent = expr.status === "loading" ? "…"
         : !expr.face || !expr.probs ? "—"
         : expr.status === "live" ? t.expr.levels[exprLevel()] : t.expr.warm;
     }
+    // 面試模式：即時分析面板裡的表情小卡（大字數值 + 小字說明）
     const tile = $("mExpr");
     if (!tile || expr.status === "off") return;
     const E = t.expr;
     let value = "—", note = "", warn = false;
+    // 依狀態決定顯示內容：載入中 / 失敗 / 找不到臉 / 暖身中（顯示目前表情和剩餘秒數）/ 正常（緊繃等級和最主要的表情）
     if (expr.status === "loading") { value = "…"; note = E.loading; }
     else if (expr.status === "fail") note = E.fail;
     else if (!expr.face || !expr.probs) note = E.noFace;
@@ -1800,28 +2265,35 @@
     v.textContent = value; v.classList.toggle("warn", warn); sub.textContent = note;
   }
 
-  // Face box and current expression drawn over the (mirrored, object-fit: cover) camera video
+  // 在鏡頭畫面上（畫面是左右鏡像、用 object-fit: cover 填滿）畫出臉部框線和目前的表情標籤
   function drawFaceBox() {
     const cv = $("camOverlay");
     if (!cv) return;
+    // dpr：裝置像素比（高解析度螢幕是 2 或 3），畫布要乘上它才不會模糊
     const dpr = window.devicePixelRatio || 1;
     const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+    // 尺寸變了才調整畫布大小（調整會清空畫布）
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const ctx = cv.getContext("2d");
+    // 先清掉上一次畫的
     ctx.clearRect(0, 0, w, h);
     const f = expr.face;
     if (!f || !expr.probs || (route() !== "interview" && route() !== "present")) return;
+    // 把「原始影像座標」換算成「畫面上的座標」：cover 會放大到填滿，多出來的部分被裁掉（ox、oy 是偏移量）
     const scale = Math.max(w / f.vw, h / f.vh);
     const ox = (w - f.vw * scale) / 2, oy = (h - f.vh * scale) / 2;
     const size = f.size * scale;
-    const x = w - (ox + f.x * scale) - size;   // mirror, like the video
+    const x = w - (ox + f.x * scale) - size;   // 左右鏡像，和畫面上的影片一致
     const y = oy + f.y * scale;
+    // 畫淡紫色的圓角方框
     ctx.lineWidth = 2 * dpr;
     ctx.strokeStyle = "rgba(196, 181, 253, .95)";
     ctx.beginPath(); ctx.roundRect(x, y, size, size, 12 * dpr); ctx.stroke();
+    // 標籤文字，例如「中性 82%」
     const top = topExpression();
     const label = `${top.name} ${top.pct}%`;
     ctx.font = `600 ${13 * dpr}px Inter, "Noto Sans TC", sans-serif`;
+    // 標籤底色的寬高；放在框的上方，上方空間不夠就放在框內上緣
     const tw = ctx.measureText(label).width + 16 * dpr, th = 24 * dpr;
     const ly = y - th - 6 * dpr > 0 ? y - th - 6 * dpr : y + 6 * dpr;
     ctx.fillStyle = "rgba(124, 58, 237, .9)";
@@ -1831,39 +2303,58 @@
     ctx.fillText(label, x + 8 * dpr, ly + th / 2);
   }
 
-  // ---------- heart rate (rPPG) and closed-loop music: the teammate's system ----------
-  // rppg/coach.js wraps the teammate's modules (POS heart rate, closed loop, binaural tones + music).
-  // Flow: waiting room (~30 s resting heart rate = baseline) -> interview. When the heart rate stays above
-  // baseline x 1.10 (the teammate's relax threshold) for 10 s, the "you seem nervous" prompt appears; only if the
-  // user accepts does the closed-loop music start. "No thanks" silences the prompt until the next question.
+  // ==================== 15. 心率（rPPG）與閉環音樂：隊友的系統 ====================
+  // rPPG（遠端光體積描記法）：從鏡頭拍到的臉部皮膚顏色的細微變化，推算出心跳，不需要穿戴裝置。
+  // rppg/coach.js 把隊友的幾個模組包在一起（POS 演算法算心率、閉環控制、雙耳節拍 + 音樂）。
+  // 流程：等候室（約 30 秒平靜心率 = 基準）→ 面試。心率連續 10 秒高於「基準 × 1.10」（隊友設定的放鬆門檻）時，
+  // 就跳出「你好像有點緊張」提示；使用者同意後才會開始播放閉環音樂（閉環 = 依心率自動調整音樂，再量心率，持續循環）。
+  // 按「不用了」的話，到下一題之前都不會再提示。
+  // coach：載入後的 rppg/coach.js 模組；null 代表還沒載入
   let coach = null;
+  // 需要時才載入 coach.js（動態 import），只載入一次
   const loadCoach = () => (coach ? Promise.resolve(coach) : import("./rppg/coach.js").then((m) => (coach = m)));
+  // 等候室設定：至少量 30 秒、最多 60 秒、至少要有 10 筆心率讀數
   const REST = { minSec: 30, maxSec: 60, minReadings: 10 };
+  // 心率連續偏高幾秒才提示
   const HIGH_SEC = 10;
+  // 心率相關的狀態：
+  // hr 目前心率、baseline 平靜心率、readings 等候室收集的讀數、restStart 等候室開始時間、restTimer 等候室計時器、
+  // faceSeen 是否看到過臉、high 連續偏高的秒數、alertPct 提示時心率高出幾 %、quietQ 使用者在第幾題按了「不用了」、
+  // off 取消心率訂閱的函式
   const HR = {
-    status: "off",     // off | rest | live
+    status: "off",     // 狀態：off 沒在量 | rest 等候室量平靜心率中 | live 練習中即時量測
     hr: null, baseline: null, readings: [], restStart: 0, restTimer: 0, faceSeen: false,
     high: 0, alertPct: 0, quietQ: -1, off: null,
   };
-  window.coachHeart = HR;   // for checking in the browser console
+  window.coachHeart = HR;   // 掛到 window 上，方便在瀏覽器主控台檢查
+  // 目前是第幾題（從 0 算）
   const questionNo = () => (state.session ? state.session.idx : 0);
 
+  // 進入等候室：開鏡頭 → 開始量平靜心率（同時開始表情暖身）→ 每 0.5 秒檢查是否量夠了。
+  // 沒有鏡頭時直接跳過等候室。
   async function enterWaitingRoom() {
+    // 記下是在哪一頁進入的（開鏡頭要等一下，使用者可能已經換頁）
     const where = route();
     HR.baseline = null; HR.alertPct = 0; HR.quietQ = -1; HR.high = 0;
     await openCamera();
+    // 開鏡頭期間使用者已經離開這頁：關掉鏡頭
     if (route() !== where) { stopCamera(); return; }
+    // 沒有鏡頭：沒辦法量心率，直接進入下一步
     if (!state.camStream) { HR.status = "off"; render(); afterRest(); return; }
     HR.status = "rest"; HR.readings = []; HR.restStart = performance.now(); HR.faceSeen = false;
     render();
     startExpression();
-    if (state.form.relax && coach && (where === "interview" || where === "prep")) coach.prepareMusic();   // no music prompt while presenting
+    // 面試模式且有勾選放鬆音樂：先在背景準備音樂（報告模式不會提示播放音樂）
+    if (state.form.relax && coach && (where === "interview" || where === "prep")) coach.prepareMusic();   // 報告進行中不提示音樂
+    // 量滿 60 秒，或滿 30 秒且有 10 筆以上讀數，就結束等候室；否則更新進度
     HR.restTimer = setInterval(() => {
       const sec = (performance.now() - HR.restStart) / 1000;
       if (sec >= REST.maxSec || (sec >= REST.minSec && HR.readings.length >= REST.minReadings)) finishRest(true);
       else paintRest();
     }, 500);
   }
+  // 結束等候室：讀數有 5 筆以上才取平均當作平靜心率，否則沒有基準（null）。
+  // thenSpeak 為 true 時，接著重畫畫面並進入下一步（afterRest）。
   function finishRest(thenSpeak) {
     clearInterval(HR.restTimer);
     if (HR.status !== "rest") return;
@@ -1872,7 +2363,8 @@
     HR.status = state.camStream ? "live" : "off";
     if (thenSpeak) { render(); afterRest(); }
   }
-  // After the waiting room: start recording; the interviewer reads the first question, or the presentation timer starts.
+  // 等候室結束後：開始錄這次練習；面試模式由面試官唸出第一題，報告模式則重設計時並先問「你們是第幾組？」。
+  // 在準備頁時則只標記「平靜心率完成」，等題目好了再前往面試頁。
   function afterRest() {
     const r = route();
     if (r === "prep") { PREP.restDone = true; paintPrep(); prepMaybeGo(); return; }
@@ -1881,26 +2373,33 @@
     if (r === "interview") speakFirst();
     else { seconds = 0; const el = $("timer"); if (el) el.textContent = fmt(0); PRES.warm = "ask"; sayThenListen(t.warmAskP); }
   }
+  // 0.3 秒後唸出目前題目（暖身時就是問名字），唸完開始聆聽；這段時間內換頁就不唸
   function speakFirst() { setTimeout(() => { if (route() === "interview") sayThenListen(currentQuestion().text); }, 300); }
+  // 結束心率量測（離開練習頁時）
   function endHeart() {
     clearInterval(HR.restTimer);
     HR.status = "off";
   }
 
+  // rPPG 引擎每次算出新心率時呼叫。e.hr 是心率（不可靠時不是有限數字），e.face 表示有沒有看到臉。
   function onHeart(e) {
     HR.hr = Number.isFinite(e.hr) ? e.hr : null;
     if (e.face) HR.faceSeen = true;
+    // 等候室期間：收集讀數；練習期間：檢查是否緊張
     if (HR.status === "rest" && HR.hr !== null) HR.readings.push(HR.hr);
     if (HR.status === "live") checkNervous();
     paintHr();
   }
 
-  // The prompt: heart rate above the relax threshold for HIGH_SEC seconds in a row.
+  // 緊張提示的判斷：心率連續 HIGH_SEC（10）秒高於放鬆門檻，就跳出提示。
+  // 不提示的情況：沒勾選放鬆音樂、沒有平靜心率、已經有面板開著、不在面試頁，或這一題已經按過「不用了」。
   function checkNervous() {
     if (!state.form.relax || HR.baseline === null || state.panel !== "none" || route() !== "interview") { HR.high = 0; return; }
     if (HR.quietQ === questionNo()) return;
-    if (HR.hr === null) return;   // a second without a reliable reading neither counts nor resets (like the closed loop)
+    if (HR.hr === null) return;   // 沒有可靠讀數的那一秒：既不算偏高，也不歸零（和閉環音樂的做法相同）
+    // 門檻：平靜心率 × 隊友設定的倍率（coach 沒載入時用 1.1）
     const up = HR.baseline * (coach ? coach.SETTINGS.upRatio : 1.1);
+    // 偏高就累加秒數，一旦不偏高就歸零（必須「連續」偏高）
     HR.high = HR.hr > up ? HR.high + 1 : 0;
     if (HR.high >= HIGH_SEC) {
       HR.high = 0;
@@ -1910,9 +2409,11 @@
     }
   }
 
+  // 更新畫面上的心率數值：報告模式右側的一行（pHr），以及面試模式的心率小卡（mHr）。
+  // 心率高於平靜心率 × 1.1 時數字加上警示樣式；小字說明依狀態顯示量測中／訊號不足／平靜時多少。
   function paintHr() {
     if (HR.status === "off") return;
-    const ph = $("pHr");   // presentation mode
+    const ph = $("pHr");   // 報告模式
     if (ph) ph.textContent = HR.status === "rest" ? t.hrRest : HR.hr !== null ? Math.round(HR.hr) + " bpm" : "—";
     const tile = $("mHr");
     if (!tile) return;
@@ -1925,21 +2426,27 @@
       : HR.baseline !== null ? t.hrCalm.replace("{b}", Math.round(HR.baseline)) : t.hrNoBase;
   }
 
+  // 更新等候室的進度：面試／報告頁的進度條（restBar），或準備頁的倒數圓環（restRing），以及提示文字。
   function paintRest() {
     const bar = $("restBar"), ring = $("restRing"), left = $("restLeft");
     if ((!bar && !ring) || HR.status !== "rest") return;
+    // 已經量了幾秒，換算成 30 秒的百分比
     const sec = (performance.now() - HR.restStart) / 1000;
     const pct = Math.min(100, (sec / REST.minSec) * 100);
     if (bar) bar.style.width = pct + "%";
-    if (ring) {   // countdown ring on the preparation page: fills up over 30 s, seconds left in the middle
+    if (ring) {   // 準備頁的倒數圓環：30 秒內逐漸填滿，中間顯示剩餘秒數
       ring.style.strokeDashoffset = 100 - pct;
       $("restSec").textContent = sec < REST.minSec ? Math.ceil(REST.minSec - sec) : "…";
     }
+    // 提示文字：5 秒後還沒看到臉 → 請面向鏡頭；30 秒內 → 還剩幾秒；超過 30 秒 → 訊號不夠，再量一下
     left.textContent = !HR.faceSeen && sec > 5 ? t.restFace
       : sec < REST.minSec ? t.restLeft.replace("{n}", Math.ceil(REST.minSec - sec)) : t.restMore;
   }
 
+  // 音樂的狀態：info 音源資訊、mode 目前模式（"relax" 放鬆 / "focus" 專注）、
+  // df 雙耳節拍的頻率差（Hz；左右耳聽到的頻率差）、error 是否播放失敗
   const MUS = { info: null, mode: null, df: null, error: false };
+  // 更新音樂卡片上的「模式（雙耳節拍幾 Hz）」和「音源」文字
   function paintMusic() {
     const m = $("musicMode"), src = $("musicSrc");
     if (!m) return;
@@ -1947,10 +2454,13 @@
     src.textContent = MUS.error ? t.musicFail : MUS.info ? (t.musicSrcs[MUS.info.source] || MUS.info.source) : "…";
   }
 
+  // 開始播放閉環音樂（使用者在緊張提示按「播放放鬆音樂」後呼叫）。
+  // 把平靜心率、目前心率、音量交給 coach.js；它會回報音源資訊（onInfo）和每次調整的結果（onLoop）。
   async function startMusic() {
     stopMusic();
     musicSec = 0;
     Object.assign(MUS, { info: null, mode: null, df: null, error: false });
+    // 每秒更新「已播放」時間
     musicTick = setInterval(() => {
       musicSec++;
       const tm = $("musicTime");
@@ -1969,41 +2479,49 @@
       paintMusic();
     }
   }
+  // 停止音樂：停掉計時器，並請 coach.js 停止播放
   function stopMusic() {
     clearInterval(musicTick);
     musicTick = 0;
     if (coach) coach.stopMusic();
   }
 
-  // ---------- speech numbers: pace and filler words from the transcript ----------
-  // zh: Chinese characters per minute (about 180-260 is comfortable); en: words per minute (about 120-170).
+  // ==================== 16. 說話數據：從逐字稿算語速和贅字 ====================
+  // 中文：每分鐘幾個中文字（大約 180–260 聽起來舒服）；英文：每分鐘幾個單字（大約 120–170）。
+  // 各語言要計算的贅字（正規表示式，g = 找出全部、i = 不分大小寫、\b = 單字邊界）
   const FILLERS = { zh: /然後|就是|那個|其實|嗯|呃|欸/g, en: /\b(um+|uh+|like|you know|actually|basically|so yeah)\b/gi };
+  // 計算「說話單位」：中文字的個數 + 英文單字的個數
   const speechUnits = (text) => (text.match(/[㐀-鿿]/g) || []).length + (text.match(/[A-Za-z]+/g) || []).length;
+  // 語速等級：0 偏慢、1 適中、2 偏快（英文 110–175 字/分、中文 170–270 字/分算適中）
   function paceLevel(perMin) {
     const [lo, hi] = practiceLang() === "en" ? [110, 175] : [170, 270];
     return perMin < lo ? 0 : perMin > hi ? 2 : 1;
   }
+  // 統計贅字：回傳 { total 總次數, top 出現最多次的贅字 }
   function fillerStats(text) {
     const counts = {};
     (text.match(FILLERS[practiceLang() === "en" ? "en" : "zh"]) || []).forEach((w) => { const k = w.toLowerCase(); counts[k] = (counts[k] || 0) + 1; });
     const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
     return { total: Object.values(counts).reduce((a, b) => a + b, 0), top: top ? top[0] : "" };
   }
-  // the live text of the current answer and how long the microphone has been on
+  // 目前這次作答的即時語速：用目前聽到的文字，和麥克風已經開了多久來算（每分鐘幾字）。
+  // 至少 8 秒、10 個字才計算，否則回傳 null。
   function currentPace() {
     if (!STT.on || !STT.since) return null;
     const sec = (performance.now() - STT.since) / 1000;
     const n = speechUnits(heardText());
     return sec >= 8 && n >= 10 ? Math.round((n / sec) * 60) : null;
   }
+  // 到目前為止臉正對鏡頭的時間比例（%），用錄製中的每秒資料計算；少於 5 筆回傳 null
   function eyeShare() {
     const r = REC.run;
     const v = r ? r.samples.map((x) => x[4]).filter((x) => x === 0 || x === 1) : [];
     return v.length >= 5 ? Math.round((100 * v.filter((x) => x === 1).length) / v.length) : null;
   }
-  // Live tiles: eye contact, pace, and the combined nervousness meter (heart rate + expression vs. resting / warm-up)
+  // 更新即時小卡：臉部朝向（眼神接觸）、語速，以及綜合緊張程度條（心率 + 表情，和平靜／暖身時比較）
   function paintSpeech() {
     const eye = eyeShare(), pace = currentPace();
+    // 小工具：更新一個小卡。面試模式的小卡有 .v（數值）和 .sub（說明）；報告模式只是一行文字
     const setTile = (id, value, sub, warn) => {
       const el = $(id);
       if (!el) return;
@@ -2011,11 +2529,14 @@
       if (v) { v.textContent = value; v.classList.toggle("warn", !!warn); const sb = el.querySelector(".sub"); if (sb && sub) sb.textContent = sub; }
       else el.textContent = value;
     };
+    // 臉部朝向：低於 60% 加上警示樣式
     if (eye !== null) { setTile("mEye", eye + "%", t.eyeSub, eye < 60); setTile("pEye", eye + "%"); }
+    // 語速：不是「適中」就加上警示樣式
     if (pace !== null) {
       const lv = paceLevel(pace), label = `${t.paceNames[lv]}・${pace} ${t.paceUnit}`;
       setTile("mPace", t.paceNames[lv], `${pace} ${t.paceUnit}`, lv !== 1); setTile("pPace", label);
     }
+    // 綜合緊張程度條：0–33 低、34–66 中、67 以上偏高（偏高時文字變警示色）；條最少顯示 4% 寬
     const pct = tensePct();
     const bar = $("tenseBar"), lvl = $("tenseLvl");
     if (bar && pct !== null) {
@@ -2025,74 +2546,94 @@
       lvl.style.color = k === 2 ? "var(--warn)" : "var(--ink-2)";
     }
   }
-  // nervousness 0..100: average of how far heart rate and expression are above this user's own calm level
+  // 綜合緊張程度 0～100：心率和表情各自「比這位使用者自己平靜時高出多少」的平均。
+  // 心率高出 25% 算滿分 1；負面表情比例多 25 個百分點算滿分 1；只有其中一項有資料就只用那一項。
   function tensePct() {
     const parts = [];
     if (HR.hr !== null && HR.baseline) parts.push(Math.min(1, Math.max(0, (HR.hr / HR.baseline - 1) / 0.25)));
     if (expr.status === "live" && expr.face && expr.probs && expr.baseline !== null) parts.push(Math.min(1, Math.max(0, (negativeShare(expr.probs) - expr.baseline) / 0.25)));
     return parts.length ? Math.round((100 * parts.reduce((a, b) => a + b, 0)) / parts.length) : null;
   }
-  // The nervousness prompt also appears when the combined level stays "high" for HIGH_SEC seconds
-  // (e.g. the face looks tense while the heart rate is not readable). Checked once a second.
+  // 當綜合緊張程度連續 HIGH_SEC（10）秒維持「偏高」時，也會跳出緊張提示
+  // （例如：表情看起來很緊繃，但心率讀不到的時候）。每秒檢查一次。
   function checkTense() {
     if (!state.form.relax || state.panel !== "none" || route() !== "interview" || HR.quietQ === questionNo()) { HR.tenseHigh = 0; return; }
     const pct = tensePct();
     if (pct === null) return;
+    // 67 以上（偏高）就累加秒數，否則歸零
     HR.tenseHigh = pct >= 67 ? (HR.tenseHigh || 0) + 1 : 0;
     if (HR.tenseHigh >= HIGH_SEC) {
       HR.tenseHigh = 0;
+      // 心率確實比平靜時高，才在提示裡顯示高出幾 %（否則 0，提示改用一般文字）
       HR.alertPct = HR.hr !== null && HR.baseline && HR.hr > HR.baseline ? Math.round((HR.hr / HR.baseline - 1) * 100) : 0;
       state.panel = "alert";
       render();
     }
   }
+  // 在面試頁或報告頁時，每秒更新說話小卡並檢查綜合緊張程度
   setInterval(() => { if (route() === "interview" || route() === "present") { paintSpeech(); checkTense(); } }, 1000);
 
-  // ---------- speech to text: sherpa-onnx streaming Zipformer (zh + en), run in the browser ----------
-  // Microphone -> 16 kHz -> recognizer -> live text; OpenCC turns Simplified into Taiwan Traditional.
-  // No audio is uploaded: only the finished text goes to the interviewer (/api/answer).
-  // stt/ holds the WebAssembly runtime (13 MB); the 199 MB model data comes from Hugging Face (too big for Cloudflare).
-  // The recognizer runs in a Web Worker (stt/stt-worker.js): its loader and MediaPipe both use the global "Module".
-  // It starts downloading when the interview opens, during the waiting room; the browser caches it afterwards.
+  // ==================== 17. 語音轉文字：sherpa-onnx 串流 Zipformer 模型（中文 + 英文），在瀏覽器裡執行 ====================
+  // 流程：麥克風 → 轉成 16 kHz 取樣率 → 語音辨識器 → 即時文字；再用 OpenCC 把簡體字轉成台灣繁體（含台灣用詞）。
+  // 不會上傳任何聲音：只有辨識完成的文字會送給面試官（/api/answer）。
+  // stt/ 資料夾放的是 WebAssembly 執行環境（13 MB）；199 MB 的模型資料從 Hugging Face 下載（對 Cloudflare 來說太大放不下）。
+  // 辨識器在 Web Worker（背景執行緒，stt/stt-worker.js）裡執行：因為它的載入程式和 MediaPipe 都會用到全域變數 "Module"，
+  // 放在同一個頁面會互相衝突。
+  // 一打開面試就開始下載（在等候室期間進行）；下載過一次後瀏覽器會快取起來，下次不用再下載。
+  // 模型資料在 Hugging Face 上的網址
   const STT_DATA = "https://huggingface.co/Will-Liu/ai-coach-models/resolve/main/";
+  // OpenCC（簡繁轉換函式庫）的網址
   const OPENCC_URL = "https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/cn2t.js";
+  // 辨識模型需要的取樣率：每秒 16000 個聲音樣本
   const STT_RATE = 16000;
+  // 語音辨識的狀態：status（off / loading / ready / fail）、pct 下載進度 %、ready 載入的 Promise、worker 背景執行緒、
+  // gen 第幾次作答（用來丟掉舊作答遲到的結果）、ctx / src / proc / mic 錄音用的音訊物件、
+  // on 是否正在聆聽、finals 已確定的句子、partial 還在辨識中的句子、conv 簡轉繁的函式（還沒載入前原樣輸出）
   const STT = { status: "off", pct: 0, ready: null, worker: null, gen: 0, ctx: null, src: null, proc: null, mic: null,
     on: false, finals: [], partial: "", conv: (x) => x };
-  window.coachStt = STT;   // for checking in the browser console
+  window.coachStt = STT;   // 掛到 window 上，方便在瀏覽器主控台檢查
 
+  // 載入語音辨識（只載入一次）：同時載入 OpenCC、建立背景 Worker 並請它下載模型。
+  // 下載進度、完成、辨識結果、錯誤都由 Worker 用訊息（message）傳回來。
   function loadStt() {
     if (STT.ready) return STT.ready;
     STT.status = "loading";
     STT.ready = new Promise((resolve, reject) => {
+      // OpenCC 載入失敗也沒關係，只是文字會維持簡體
       loadScript(OPENCC_URL)
-        .then(() => { try { STT.conv = OpenCC.Converter({ from: "cn", to: "twp" }); } catch (e) { /* keep Simplified */ } })
+        .then(() => { try { STT.conv = OpenCC.Converter({ from: "cn", to: "twp" }); } catch (e) { /* 維持簡體 */ } })
         .catch(() => {});
       let w;
       try { w = new Worker("stt/stt-worker.js"); } catch (e) { reject(e); return; }
       STT.worker = w;
-      // no download progress for 60 s: give up and let the user type
+      // 下載進度 60 秒都沒有前進：放棄，讓使用者改用打字（每 5 秒檢查一次）
       let last = performance.now();
       const stall = setInterval(() => {
         if (STT.status !== "loading") clearInterval(stall);
         else if (performance.now() - last > 60000) { clearInterval(stall); reject(new Error("speech model download stalled")); }
       }, 5000);
+      // 處理 Worker 傳回來的訊息
       w.onmessage = (e) => {
         const m = e.data || {};
+        // progress：下載進度（更新百分比）
         if (m.type === "progress") {
           last = performance.now();
           if (m.total) { STT.pct = Math.floor((m.loaded / m.total) * 100); paintTx(); }
         } else if (m.type === "ready") {
+          // ready：模型準備好了。如果使用者正在作答、還沒打字，就馬上改用麥克風聆聽
           STT.status = "ready";
           resolve();
           paintTx();
           if (ANS.mode === "listening" && !STT.on && !ANS.typed.trim()) { ANS.mode = "idle"; startListening(); }
+        // result：辨識結果；error：錯誤
         } else if (m.type === "result") onSttResult(m);
         else if (m.type === "error") reject(new Error(m.message));
       };
       w.onerror = (e) => reject(new Error("speech worker: " + (e.message || "failed")));
+      // 請 Worker 開始初始化（下載模型）
       w.postMessage({ type: "init", dataUrl: STT_DATA });
     });
+    // 任何失敗：關掉 Worker、標成 fail，畫面改成打字作答
     STT.ready.catch((e) => {
       console.warn("Speech recognition:", e);
       if (STT.worker) STT.worker.terminate();
@@ -2101,13 +2642,16 @@
     return STT.ready;
   }
 
-  // the bilingual model writes English in capitals; Chinese comes out Simplified
+  // 整理辨識出來的文字：中英雙語模型輸出的英文都是大寫，先轉成小寫；中文輸出是簡體，再轉成繁體
   const tidyText = (x) => STT.conv(x.replace(/[A-Z']+/g, (w) => w.toLowerCase()).trim());
+  // 目前為止聽到的全部文字：已確定的句子 + 辨識中的句子，用「，」（英文用 ". "）接起來
   function heardText() {
     const parts = STT.finals.concat(STT.partial ? [STT.partial] : []).map(tidyText).filter(Boolean);
     return parts.join(practiceLang() === "en" ? ". " : "，");
   }
 
+  // 降低取樣率：把麥克風的聲音（例如每秒 48000 個樣本）轉成模型要的 16000。
+  // 做法是把每幾個相鄰的樣本取平均，合併成一個。
   function downsample(buf, fromRate) {
     if (fromRate === STT_RATE) return buf;
     const ratio = fromRate / STT_RATE, out = new Float32Array(Math.round(buf.length / ratio));
@@ -2121,21 +2665,27 @@
     return out;
   }
 
-  // Microphone audio -> the worker; its results come back in onSttResult
+  // 每收到一小段麥克風聲音就呼叫：更新音量條，降取樣後送給 Worker；辨識結果之後會在 onSttResult() 傳回來
   function onMicAudio(e) {
     if (!STT.on || !STT.worker) return;
+    // 取第 0 個聲道（單聲道）的聲音資料
     const raw = e.inputBuffer.getChannelData(0);
+    // 每 4 個樣本取 1 個算均方根（RMS），估計音量
     let sum = 0;
     for (let i = 0; i < raw.length; i += 4) sum += raw[i] * raw[i];
-    STT.level = Math.min(1, Math.sqrt(sum / (raw.length / 4)) * 8);   // rough loudness 0..1 for the level bar
+    STT.level = Math.min(1, Math.sqrt(sum / (raw.length / 4)) * 8);   // 粗略的音量 0～1，給音量條使用
     const lvl = $("micLvl");
     if (lvl) lvl.style.transform = `scaleX(${Math.max(0.03, STT.level)})`;
+    // 複製一份再降取樣，然後「轉移」（不是複製）給 Worker，比較省時間；附上 gen 標記是第幾次作答
     const samples = downsample(new Float32Array(raw), STT.ctx.sampleRate);
     STT.worker.postMessage({ type: "audio", samples, rate: STT_RATE, gen: STT.gen }, [samples.buffer]);
   }
+  // 收到 Worker 的辨識結果：text 是目前這句的文字，endpoint 表示這句話說完了（偵測到停頓）
   function onSttResult(m) {
-    if (!STT.on || m.gen !== STT.gen) return;   // a late result for an answer that is already finished
+    if (!STT.on || m.gen !== STT.gen) return;   // 已經結束的作答遲到的結果：丟掉
+    // 有新文字就更新辨識中的句子，並清掉「沒有聽到回答」之類的提示
     if (m.text) { STT.partial = m.text; if (ANS.note === t.ansEmpty || ANS.note === t.presNoTalk) ANS.note = ""; }
+    // 這句說完了：移到已確定的句子清單
     if (m.endpoint) {
       if (STT.partial) STT.finals.push(STT.partial);
       STT.partial = "";
@@ -2143,27 +2693,39 @@
     paintTx();
   }
 
-  // ---------- answering: listen -> "Done answering" -> /api/answer -> the interviewer speaks -> listen again ----------
-  const ANS = { mode: "idle", note: "", typed: "" };   // mode: idle | listening | thinking | speaking | done
+  // ==================== 18. 作答流程：聆聽 →「完成作答」→ /api/answer → 面試官說話 → 再聆聽 ====================
+  // ANS：作答狀態。note 是作答區下方的提示文字，typed 是使用者打字的內容
+  const ANS = { mode: "idle", note: "", typed: "" };   // mode：idle 閒置 | listening 聆聽中 | thinking 面試官思考中 | speaking 面試官說話中 | done 結束
 
+  // 開始聆聽作答：打開麥克風，把聲音接到 onMicAudio()。
+  // 語音辨識還沒好（下載中或失敗）時，只把狀態設成 listening，讓使用者先打字。
   async function startListening() {
+    // 不在面試／報告頁、已經在聽、面試官思考中或已結束：不做
     if ((route() !== "interview" && route() !== "present") || STT.on || ANS.mode === "thinking" || ANS.mode === "done") return;
+    // 清空上一題的文字
     STT.finals = []; STT.partial = ""; ANS.note = ""; ANS.typed = "";
-    if (STT.status !== "ready") { ANS.mode = "listening"; render(); return; }   // typing (failed) or still downloading
+    if (STT.status !== "ready") { ANS.mode = "listening"; render(); return; }   // 打字作答（辨識失敗）或模型還在下載
+    // 開麥克風：單聲道，並開啟回音消除、降噪、自動音量
     try {
       STT.mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
+      // 無法使用麥克風：改成打字作答
       ANS.note = t.micFail; STT.status = "fail"; ANS.mode = "listening"; render(); return;
     }
+    // 等麥克風的期間使用者已經離開：關掉麥克風
     if (route() !== "interview" && route() !== "present") { STT.mic.getTracks().forEach((tr) => tr.stop()); STT.mic = null; return; }
+    // 建立音訊處理環境，盡量直接用 16 kHz（有些瀏覽器不支援，就用預設的取樣率，之後再降取樣）
     try { STT.ctx = new AudioContext({ sampleRate: STT_RATE }); } catch (e) { STT.ctx = new AudioContext(); }
+    // 有些瀏覽器不允許麥克風和音訊環境的取樣率不同，失敗時改用預設取樣率重建一次
     try { STT.src = STT.ctx.createMediaStreamSource(STT.mic); }
     catch (e) { await STT.ctx.close(); STT.ctx = new AudioContext(); STT.src = STT.ctx.createMediaStreamSource(STT.mic); }
     if (STT.ctx.state === "suspended") STT.ctx.resume().catch(() => {});
+    // ScriptProcessor：每收集 4096 個樣本就呼叫一次 onMicAudio()
     STT.proc = STT.ctx.createScriptProcessor(4096, 1, 1);
     STT.proc.onaudioprocess = onMicAudio;
     STT.src.connect(STT.proc);
-    STT.proc.connect(STT.ctx.destination);   // needed for onaudioprocess to run; the output is silent
+    STT.proc.connect(STT.ctx.destination);   // 一定要接到輸出，onaudioprocess 才會執行；輸出其實是無聲的
+    // 新的一次作答：gen 加 1，記下開始時間（算語速用）
     STT.gen++;
     STT.on = true;
     STT.since = performance.now();
@@ -2171,6 +2733,8 @@
     render();
   }
 
+  // 停止聆聽：把這次說話的秒數加進紀錄（算平均語速用），關掉麥克風和音訊環境，
+  // 把還在辨識中的句子也收進已確定的清單，並請 Worker 重設辨識器，準備下一題。
   function stopListening() {
     if (STT.on && STT.since && REC.run) REC.run.speechSec += (performance.now() - STT.since) / 1000;
     STT.on = false;
@@ -2184,24 +2748,32 @@
     if (STT.worker && STT.status === "ready") STT.worker.postMessage({ type: "reset" });
   }
 
-  // ---------- presentation mode: talk (live transcript) -> the professor asks questions about it -> answers ----------
-  // No follow-ups here: the professor asks each question once, like the Q&A after a class presentation.
+  // ==================== 19. 報告模式流程：報告（即時逐字稿）→ 教授依內容提問 → 作答 ====================
+  // 這裡沒有追問：教授每題只問一次，就像課堂報告後的問答時間。
+
+  // 按下「我講完了，開始提問」：收集報告內容 → 送到 /api/start 請 AI 依內容出題 → 進入問答階段，唸出第一題。
   async function presentDone() {
+    // 已經在出題中，就不要重複送出
     if (ANS.mode === "thinking") return;
+    // 先讀取打字框的內容（如果有）
     const box = $("typedAnswer");
     if (box) ANS.typed = box.value;
     stopListening();
+    // 報告內容：有打字就用打字的，否則用語音辨識的文字
     const talk = (ANS.typed || heardText()).trim();
-    if (speechUnits(talk) < 20) {   // too short: keep listening (or keep the typed text) and ask for more
+    if (speechUnits(talk) < 20) {   // 太短（少於 20 字）：繼續聆聽（或保留打的字），並請使用者再多講一些
       ANS.note = t.presNoTalk;
       if (STT.status === "ready") { ANS.mode = "idle"; startListening().then(() => { ANS.note = t.presNoTalk; paintTx(); }); }
       else { ANS.mode = "listening"; render(); }
       return;
     }
+    // 記下報告內容（算語速、贅字，以及之後報告頁送給 AI）
     if (REC.run) REC.run.speech += talk + "\n";
     PRES.talk = talk;
+    // 顯示「教授正在看你的報告內容出題…」
     ANS.mode = "thinking"; ANS.note = t.presMaking;
     render();
+    // 組出要送給 /api/start 的資料：報告模式、練習語言、課程、題數、逐字稿、組別（有的話）、投影片文字（有的話）
     const fd = new FormData();
     fd.append("mode", "present");
     fd.append("lang", practiceLang());
@@ -2211,10 +2783,14 @@
     if (PRES.group) fd.append("group", String(PRES.group));
     if (state.slides) fd.append("slides", state.slides.text);
     let data = null;
-    try { const res = await fetch("api/start", { method: "POST", body: fd, signal: AbortSignal.timeout(60000) }); if (res.ok) data = await res.json(); } catch (e) { /* sample below */ }
+    // 最多等 60 秒
+    try { const res = await fetch("api/start", { method: "POST", body: fd, signal: AbortSignal.timeout(60000) }); if (res.ok) data = await res.json(); } catch (e) { /* 失敗：下面改用範例題目 */ }
+    // 等待期間已經離開報告頁：不用繼續
     if (route() !== "present") return;
+    // 題目：AI 有出題就用 AI 的，否則用範例問題（取前 qcount 題）
     const qs = data && Array.isArray(data.questions) && data.questions.length ? data.questions
       : I18N[practiceLang()].qa.slice(0, state.form.qcount || 3).map((q, i) => ({ id: `q${i + 1}`, stage: i + 1, text: q[1] }));
+    // 建立這次問答的 session（報告模式不需要暖身，所以 warm 設成 done），切到問答階段並唸出第一題
     state.session = newSession({ session_id: data && data.session_id, mock: !data || !!data.mock, questions: qs });
     state.session.kind = "present";
     state.session.warm = "done";
@@ -2222,6 +2798,7 @@
     STT.finals = []; STT.partial = ""; ANS.note = "";
     sayThenListen(qs[0].text);
   }
+  // 報告問答：記下這題的回答，然後問下一題；全部問完就說結束語。
   function presentNext(ses, q, text) {
     ses.answers.push({ question_id: q.id, question: q.text, transcript: text });
     if (REC.run) REC.run.speech += text + "\n";
@@ -2230,46 +2807,61 @@
     ses.idx++;
     sayThenListen(ses.questions[ses.idx].text);
   }
-  const PRES = { talk: "", warm: "", group: null };   // warm: "ask" while the professor waits for the group number
+  // 報告模式的狀態：talk 報告逐字稿、warm 暖身狀態、group 組別號碼
+  const PRES = { talk: "", warm: "", group: null };   // warm：教授在等使用者回答組別時是 "ask"
 
-  // The interviewer says something, then the microphone opens for the answer.
+  // 面試官（或教授）先說一段話，說完後打開麥克風讓使用者作答。
   async function sayThenListen(text) {
+    // 面試官說話時先停止聆聽（避免把面試官的聲音錄進去）
     stopListening();
     ANS.mode = "speaking";
     render();
+    // 用練習語言唸出文字，等唸完
     await speak(text, practiceLang());
+    // 唸的期間使用者換頁，或狀態被改掉（例如按了停止）：不要開麥克風
     if ((route() !== "interview" && route() !== "present") || ANS.mode !== "speaking") return;
     ANS.mode = "idle";
+    // 練習已結束（說的是結束語）：顯示「看回饋報告」
     if (state.session && state.session.done) { ANS.mode = "done"; render(); return; }
     startListening();
   }
 
+  // 按下「完成作答」：取得回答文字 → 依情況交給暖身處理、報告問答處理，
+  // 或送到 /api/answer 讓 AI 決定要「追問」、「下一題」還是「結束」→ 面試官說出回應。
   async function submitAnswer() {
     const ses = state.session;
+    // warmP：報告模式且正在等使用者回答組別
     const warmP = route() === "present" && PRES.warm === "ask";
     if (!warmP && (!ses || ANS.mode === "thinking" || ses.done)) return;
+    // 步驟 1：取得回答文字。語音辨識可用且沒打字 → 用聽到的；否則優先用打字的
     const box = $("typedAnswer");
     if (box) ANS.typed = box.value;
     stopListening();
     const text = (STT.status === "ready" && !ANS.typed.trim() ? heardText() : ANS.typed || heardText()).trim();
-    if (!text) {   // nothing heard: say so and listen again right away
+    if (!text) {   // 什麼都沒聽到：提示使用者，並馬上重新聆聽
       ANS.mode = "idle";
       startListening().then(() => { ANS.note = t.ansEmpty; paintTx(); });
       return;
     }
+    // 步驟 2：暖身回答（組別或名字）交給暖身函式處理，不計分
     if (warmP) return warmUpPresent(text);
     if (ses.warm === "ask") return warmUpInterview(ses, text);
+    // 步驟 3：目前的題目；追問的題目編號在後面加上 -f1（例如 q3-f1）
     const q = ses.questions[ses.idx];
     const qid = ses.follow ? `${q.id}-f${ses.used}` : q.id;
+    // 報告模式的問答沒有追問，直接下一題
     if (route() === "present") return presentNext(ses, q, text);
+    // 步驟 4：記下這題的回答（之後給報告用），顯示「面試官思考中…」
     ses.answers.push({ question_id: qid, question: ses.follow || q.text, transcript: text });
     if (REC.run) REC.run.speech += text + "\n";
     ANS.mode = "thinking"; ANS.note = "";
     render();
+    // 步驟 5：送給 /api/answer。內容有：語言、領域、練習編號、題目編號與文字、正在回答的追問、已用的追問次數、
+    // 總題數、回答逐字稿、使用者的稱呼
     let r = null;
     try {
       const res = await fetch("api/answer", {
-        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(25000),   // AI too slow: move on
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(25000),   // AI 太慢（超過 25 秒）：放棄，直接往下走
         body: JSON.stringify({
           lang: practiceLang(), track: I18N.en.tracks[state.form.track][0], session_id: ses.id,
           question_id: qid, question: q.text, follow_up: ses.follow || "", follow_ups_used: ses.used,
@@ -2277,32 +2869,42 @@
         }),
       });
       if (res.ok) r = await res.json();
-    } catch (e) { /* offline: move on below */ }
+    } catch (e) { /* 連不上網路：下面照樣往下走 */ }
+    // 等待期間換了練習或離開面試頁：不用處理
     if (state.session !== ses || route() !== "interview") return;
+    // 步驟 6：決定下一步。last：這是不是最後一題；AI 沒回應時，最後一題就結束，否則下一題
     const last = ses.idx + 1 >= ses.questions.length;
     if (!r || !r.decision) r = { decision: last ? "end" : "next", reply: "" };
+    // AI 覺得回答得好時，面試官微笑 2.5 秒
     if (r.expression === "smile") IVS.smileUntil = performance.now() + 2500;
+    // reply：面試官對這次回答的簡短回應（例如「好的，謝謝」）
     const reply = String(r.reply || "").trim();
     let say;
+    // 追問：每題最多 1 次（ses.used < 1）
     if (r.decision === "follow_up" && r.question && r.question.text && ses.used < 1) {
       ses.used = 1;
       ses.follow = r.question.text;
       say = ses.follow;
+    // 結束：說回應 + 結束語
     } else if (r.decision === "end" || last) {
       ses.done = true; ses.follow = null;
       say = (reply ? reply + " " : "") + t.ivEnd;
+    // 下一題：題號加 1、重設追問次數，說回應 + 下一題題目
     } else {
       ses.idx++; ses.used = 0; ses.follow = null;
       say = (reply ? reply + " " : "") + currentQuestion().text;
     }
+    // 清空逐字稿，面試官說話，說完再聆聽
     STT.finals = []; STT.partial = "";
     sayThenListen(say);
   }
 
-  // keep typed text when the page re-renders (heart-rate alert, music panel)
+  // 重畫畫面時（例如跳出心率提示、音樂面板）保留使用者已打的字：每次輸入都存到 ANS.typed
   document.addEventListener("input", (e) => { if (e.target.id === "typedAnswer") ANS.typed = e.target.value; });
-  // ---------- warm-up: one ungraded exchange after the resting heart rate, like a real interview or class ----------
-  // Not during the measurement: talking raises the heart rate and moves the head (the teammate's protocol is silent too).
+  // ==================== 20. 暖身：量完平靜心率後一段不計分的對話，就像真的面試或課堂一樣 ====================
+  // 不在量心率的時候進行：說話會讓心率上升、頭也會動（隊友的量測流程也是全程安靜）。
+
+  // 面試暖身：從回答中猜出名字，面試官打招呼（有名字就叫名字），接著唸出第一題
   function warmUpInterview(ses, text) {
     ses.name = guessName(text);
     ses.warm = "done";
@@ -2310,6 +2912,7 @@
     const hi = ses.name ? t.warmReplyI.replace("{name}", ses.name) : t.warmReplyNoName;
     sayThenListen(hi + " " + currentQuestion().text);
   }
+  // 報告暖身：從回答中猜出組別號碼，計時歸零，教授說「好，第 n 組，請開始報告」
   function warmUpPresent(text) {
     PRES.group = guessGroup(text);
     PRES.warm = "done";
@@ -2368,27 +2971,31 @@
       ? `<textarea id="typedAnswer" class="tx-type" rows="4" placeholder="${esc(t.typePh)}">${esc(ANS.typed)}</textarea>`
       : `<div class="tx" id="liveTx" aria-live="polite"><span class="tx-head"><span class="muted">${esc(title)}</span>${STT.on ? `<span class="mic-level" title="${esc(t.micLevel)}" aria-hidden="true"><i id="micLvl"></i></span>` : ""}</span><span id="txText"></span></div>`;
   }
-  // The answer card under the question: live transcript (or a text box) and the buttons for the current step
+  // 題目下方的作答卡片：即時逐字稿（或打字框），以及依目前步驟顯示的按鈕。
   function answerBlock() {
     const ses = state.session;
+    // 練習已結束（而且結束語已說完）：顯示結束訊息和「看回饋報告」按鈕
     if (ses && ses.done && ANS.mode !== "speaking") {
       return `<div class="tx"><b>${esc(route() === "present" ? t.presEnd : t.ended)}</b></div>
         <div class="acts"><a class="btn primary" href="#report">${esc(t.toReport)}</a></div>`;
     }
     const listening = ANS.mode === "listening";
     const tx = transcriptBox(t.liveTx);
+    // 主要按鈕依狀態變化：思考中（停用）/ 說話中（停用）/ 聆聽中 →「完成作答」/ 其他 →「開始作答」
     const btn = ANS.mode === "thinking" ? `<button type="button" class="btn dark" disabled>${esc(t.ansThinking)}</button>`
       : ANS.mode === "speaking" ? `<button type="button" class="btn dark" disabled>${esc(t.ansSpeaking)}</button>`
       : listening ? `<button type="button" class="btn dark" data-action="ansDone"><span class="rec-dot"></span>${esc(t.ansDone)}</button>`
       : `<button type="button" class="btn dark" data-action="ansStart"><span class="rec-dot"></span>${esc(t.ansStart)}</button>`;
+    // 逐字稿 + 狀態提示列 + 按鈕列（另外有「再唸一次題目」按鈕，思考中時停用）
     return `${tx}
       <p class="note tx-note" id="txNote" role="status"></p>
       <div class="acts">${btn}<button type="button" class="btn" data-action="speak"${ANS.mode === "thinking" ? " disabled" : ""}>${esc(t.repeat)}</button></div>`;
   }
 
-  // Live text and status line, updated in place many times a second (no full re-render)
+  // 更新即時逐字稿和狀態提示列。一秒會更新很多次，所以只改這兩個元素的內容，不重畫整頁。
   function paintTx() {
     const el = $("txText"), note = $("txNote");
+    // 狀態提示：優先顯示 ANS.note；否則依語音辨識狀態顯示下載進度 / 無法使用 / 聆聽中的說明
     if (note) {
       note.textContent = ANS.note
         || (STT.status === "loading" ? t.sttLoading.replace("{p}", STT.pct)
@@ -2396,52 +3003,62 @@
         : ANS.mode === "listening" ? t.ansListening : "");
     }
     if (!el) return;
+    // 已確定的句子和辨識中的句子（都先整理成小寫英文、繁體中文）
     const finals = STT.finals.map(tidyText).filter(Boolean);
     const partial = STT.partial ? tidyText(STT.partial) : "";
+    // 還沒有任何文字：聆聽中顯示「…」，否則顯示說明
     if (!finals.length && !partial) { el.className = "muted"; el.textContent = ANS.mode === "listening" ? "…" : t.txIdle; return; }
+    // 先放已確定的句子，辨識中的句子另外包在 tx-partial 的 <span> 裡（CSS 讓它看起來比較淡）
     el.className = "";
     el.textContent = finals.join(practiceLang() === "en" ? ". " : "，") + (finals.length && partial ? (practiceLang() === "en" ? ". " : "，") : "");
     if (partial) { const sp = document.createElement("span"); sp.className = "tx-partial"; sp.textContent = partial; el.appendChild(sp); }
   }
 
-  // ---------- text to speech (browser built-in, free, no API key) ----------
-  // The interviewer plays the "talk" loop while speaking.
-  // Picks the most natural voice the browser has. Edge ships free neural voices
-  // ("Microsoft HsiaoChen Online (Natural)" for zh-TW), so Edge sounds best.
+  // ==================== 22. 文字轉語音（瀏覽器內建，免費，不需要 API 金鑰）====================
+  // 面試官說話時，頭像會播放「說話」的嘴巴動畫。
+  // 會挑選瀏覽器裡最自然的聲音。Edge 瀏覽器內建免費的神經網路語音
+  // （zh-TW 有 "Microsoft HsiaoChen Online (Natural)"），所以用 Edge 聽起來最好。
+  // tts：瀏覽器的語音合成功能（不支援的瀏覽器是 null）
   const tts = window.speechSynthesis || null;
+  // 瀏覽器可用的聲音清單
   let voices = [];
   const loadVoices = () => { voices = tts ? tts.getVoices() : []; };
+  // 聲音清單變動時（例如載入完成）重新讀取
   if (tts) { loadVoices(); tts.addEventListener("voiceschanged", loadVoices); }
-  // Chrome loads the voice list asynchronously; wait up to 1 s for it on the first call.
+  // Chrome 是非同步載入聲音清單的；第一次使用時最多等 1 秒讓清單載入。
   const voicesReady = () => voices.length ? Promise.resolve() : new Promise((res) => {
     const to = setTimeout(res, 1000);
     tts.addEventListener("voiceschanged", () => { clearTimeout(to); loadVoices(); res(); }, { once: true });
   });
 
+  // 依語言幫每個可用的聲音打分數，挑出分數最高的聲音；都不合適時回傳 null（交給瀏覽器預設）。
   function pickVoice(lang) {
-    // Taiwan Mandarin first, always: region outweighs voice quality.
-    // zh-HK is left out on purpose (those voices speak Cantonese); zh-CN is Mandarin with a mainland accent, last resort.
+    // 一律優先台灣華語：地區比音質重要。
+    // 刻意排除 zh-HK（那些聲音說的是粵語）；zh-CN 是帶大陸口音的普通話，當作最後選擇。
     const want = lang === "en" ? ["en-US", "en-GB", "en"] : ["zh-TW", "zh-CN", "zh"];
+    // 把語言代碼統一成小寫、用「-」連接（有些系統寫成 zh_TW）
     const norm = (v) => v.lang.replace("_", "-").toLowerCase();
     const score = (v) => {
+      // 這個聲音的語言排在 want 的第幾個；不在清單裡，或是粵語，就給 -1（不考慮）
       const i = want.findIndex((w) => norm(v).startsWith(w.toLowerCase()));
       if (i < 0 || (lang !== "en" && /^zh-(hk|yue)/.test(norm(v)))) return -1;
-      let s = (want.length - i) * 1000;                    // region first
-      if (/natural|online|neural/i.test(v.name)) s += 100; // neural voices (Edge, some Windows/Android)
-      else if (/google/i.test(v.name)) s += 50;           // Chrome's network voices
-      else if (/premium|enhanced/i.test(v.name)) s += 40; // Apple's better voices
-      // the interviewer is a woman: prefer female voices
-      // (Edge 曉臻/曉雨 = HsiaoChen/HsiaoYu, Windows Hanhan/Yating, Apple Mei-Jia; English Jenny/Aria/Samantha)
+      let s = (want.length - i) * 1000;                    // 地區最重要（每差一個順位差 1000 分）
+      if (/natural|online|neural/i.test(v.name)) s += 100; // 神經網路語音（Edge、部分 Windows / Android）
+      else if (/google/i.test(v.name)) s += 50;           // Chrome 的線上語音
+      else if (/premium|enhanced/i.test(v.name)) s += 40; // Apple 的高品質語音
+      // 面試官是女性：優先選女聲
+      // （Edge 曉臻／曉雨 = HsiaoChen / HsiaoYu、Windows 的 Hanhan / Yating、Apple 的 Mei-Jia；英文的 Jenny / Aria / Samantha）
       if (/曉臻|曉雨|hsiaochen|hsiaoyu|hanhan|yating|mei-?jia|jenny|aria|samantha/i.test(v.name)) s += 5;
       return s;
     };
+    // 找出分數最高的聲音
     let best = null, bestScore = -1;
     voices.forEach((v) => { const s = score(v); if (s > bestScore) { best = v; bestScore = s; } });
     return best;
   }
 
-  // Split into sentences so long text isn't cut off (Chrome stops a single utterance after ~15 s).
-  // 60 characters is about 12 s of spoken Chinese.
+  // 把文字切成一句一句（每段最多 max 個字），長文字才不會被截斷（Chrome 單次朗讀超過約 15 秒就會停掉）。
+  // 60 個字大約是 12 秒的中文語音。
   function chunks(text, max = 60) {
     const parts = text.match(/[^。！？!?；;\n]+[。！？!?；;]*|\n+/g) || [text];
     const out = [];

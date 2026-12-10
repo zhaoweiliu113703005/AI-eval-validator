@@ -14,9 +14,19 @@
 //   5. 評估：分組交叉驗證（同一位受試者的資料不會同時出現在訓練與測試），
 //            計算準確率、敏感度、特異度、ROC 曲線與 AUC，並和「只看 SNR」的規則比較
 //   6. 部署：把學到的權重存起來，心率引擎每秒用它判斷可信度
+//
+// 在 AI 臨場教練網站中：rppg.js 只 import 了 predictReliability，
+// 而且只有在引擎被設定了 qualityModel（訓練好的模型）時才會使用；coach.js 沒有設定模型，
+// 所以網站上實際是用「SNR 門檻」判斷心率可不可信。訓練、交叉驗證、ROC、示範資料等函式是原專案的研究工具。
+//
+// 名詞：
+//   特徵（feature）：描述一筆資料的數字，例如 SNR、頭部移動量。
+//   sigmoid：把任何數字壓到 0~1 之間的 S 形函數，可以當成機率。
+//   過度擬合（overfitting）：模型把訓練資料「背起來」，遇到新資料反而不準。
 // ============================================================
 
 /** 8 個輸入特徵（由 rppg.js 的 features() 每秒算出） */
+// 每個特徵：key = 程式裡的名稱、zh / en = 中英文顯示名稱、unit = 單位
 export const FEATURES = [
   { key: 'snr', zh: '合併 SNR', en: 'Fused SNR', unit: 'dB' },
   { key: 'roiSnrMean', zh: '三區平均 SNR', en: 'Mean ROI SNR', unit: 'dB' },
@@ -29,13 +39,18 @@ export const FEATURES = [
 ];
 
 /** 標籤：與參考心率的誤差在 max(5 BPM, 10%) 以內 → 1（可信） */
+// 輸入：rppg = 攝影機量到的心率、ref = 血氧機（參考標準）的心率；輸出：1 或 0
 export function labelOf(rppg, ref) {
   return Math.abs(rppg - ref) <= Math.max(5, 0.1 * ref) ? 1 : 0;
 }
 
+// sigmoid(z) = 1 / (1 + e^(-z))：z 很大 → 接近 1，z 很小 → 接近 0，z = 0 → 0.5。
+// 先把 z 限制在 -30~30，避免 e 的次方太大造成數值溢位。
 const sigmoid = (z) => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
 
 /** 樣本 → 特徵矩陣 X 與標籤 y */
+// 輸入：samples = [{ features: {...}, label: 0/1, ... }]
+// 輸出：X = 每筆樣本一列、每個特徵一欄的二維陣列（缺值或非數字當 0）；y = 標籤陣列
 export function toXY(samples) {
   const X = samples.map((s) => FEATURES.map((f) => Number(s.features[f.key]) || 0));
   const y = samples.map((s) => s.label);
@@ -43,6 +58,8 @@ export function toXY(samples) {
 }
 
 /** 標準化：每個特徵減平均、除以標準差，讓不同單位的特徵可以公平比較 */
+// （例如亮度是 0~255、頭部位移是 0~幾個像素，不標準化的話數字大的特徵會主導訓練）
+// 輸入：X 特徵矩陣；輸出：{ mu: 每個特徵的平均, sd: 每個特徵的標準差（是 0 時改用 1，避免除以 0）}
 export function fitScaler(X) {
   const d = X[0].length, n = X.length;
   const mu = Array(d).fill(0), sd = Array(d).fill(0);
@@ -50,6 +67,7 @@ export function fitScaler(X) {
   for (const row of X) row.forEach((v, j) => { sd[j] += (v - mu[j]) ** 2 / n; });
   return { mu, sd: sd.map((v) => Math.sqrt(v) || 1) };
 }
+// scale：用 fitScaler 的結果標準化一列特徵：(值 − 平均) ÷ 標準差
 const scale = (row, sc) => row.map((v, j) => (v - sc.mu[j]) / sc.sd[j]);
 
 /**
@@ -58,25 +76,35 @@ const scale = (row, sc) => row.map((v, j) => (v - sc.mu[j]) / sc.sd[j]);
  * 類別不平衡時（例如「可信」比「不可信」多很多），依比例加權，避免模型只猜多數類
  * onEpoch(epoch, loss)：每回合呼叫一次，畫訓練曲線用
  */
+// 輸入：X 特徵矩陣、y 標籤（0/1）
+// 輸出：模型 { w: 每個特徵的權重, b: 偏差, mu/sd: 標準化用的平均與標準差, features: 特徵名稱, history: 每回合的損失 }
 export function train(X, y, { lr = 0.1, epochs = 400, l2 = 0.01, onEpoch = null } = {}) {
+  // 先把特徵標準化（記下 mu、sd，預測時要用同樣的方式換算）
   const sc = fitScaler(X);
   const Z = X.map((r) => scale(r, sc));
   const n = Z.length, d = Z[0].length;
+  // 類別權重 cw：少數類別的權重比較大（例如可信 90 筆、不可信 10 筆 → 不可信每筆的權重是 5）
   const npos = y.filter((v) => v === 1).length, nneg = n - npos;
   const cw = { 1: npos ? n / (2 * npos) : 1, 0: nneg ? n / (2 * nneg) : 1 };
+  // 權重和偏差都從 0 開始
   let w = Array(d).fill(0), b = 0;
   const history = [];
+  // 每一回合（epoch）看過全部資料一次，算出平均梯度後更新一次權重（批次梯度下降）
   for (let ep = 0; ep < epochs; ep++) {
+    // gw、gb：梯度（「往哪個方向調、損失會變大」的指標），loss：這回合的平均損失
     const gw = Array(d).fill(0);
     let gb = 0, loss = 0;
     for (let i = 0; i < n; i++) {
+      // p：模型目前預測第 i 筆「可信」的機率 = sigmoid(w·x + b)
       const p = sigmoid(Z[i].reduce((s, v, j) => s + v * w[j], b));
       const c = cw[y[i]];
       const err = (p - y[i]) * c;                       // 交叉熵損失對 z 的梯度
       for (let j = 0; j < d; j++) gw[j] += (err * Z[i][j]) / n;
       gb += err / n;
+      // 交叉熵損失：預測越有信心卻猜錯，損失越大（+1e-12 是避免 log(0) 變成負無限大）
       loss += (-c * (y[i] * Math.log(p + 1e-12) + (1 - y[i]) * Math.log(1 - p + 1e-12))) / n;
     }
+    // L2 正則化：權重太大會被懲罰，讓模型不要太依賴單一特徵（減少過度擬合）
     for (let j = 0; j < d; j++) { gw[j] += l2 * w[j]; loss += (l2 / 2) * w[j] * w[j]; }
     w = w.map((v, j) => v - lr * gw[j]);                // 往損失下降的方向走一小步
     b -= lr * gb;
@@ -87,6 +115,8 @@ export function train(X, y, { lr = 0.1, epochs = 400, l2 = 0.01, onEpoch = null 
 }
 
 /** 用模型算「可信」的機率；features 是 { snr, roiSnrMean, … } 物件 */
+// 輸出：0~1 的機率；沒有模型或沒有特徵時回傳 null。
+// 計算方式和訓練時相同：依模型的特徵順序取值 → 標準化 → 加權加總 + b → sigmoid
 export function predictReliability(model, features) {
   if (!model || !features) return null;
   const x = model.features.map((k) => Number(features[k]) || 0);
@@ -99,14 +129,21 @@ export function predictReliability(model, features) {
  * 同一次校正（同一位受試者）的資料只會出現在同一折，避免「考試題目在練習時看過」的資料洩漏
  * 回傳每個樣本「在沒看過它的模型」上的預測機率
  */
+// 輸入：samples 樣本（每筆有 group 組別）、k 折數、opts 其他訓練參數（傳給 train）
+// 輸出：{ probs: 每個樣本的預測機率（沒被預測到是 null）, k: 實際折數, groups: 組別數 }
+// 「K 折」：把資料分成 k 份，每次拿 1 份當考題、其他 k-1 份訓練，輪流 k 次。
 export function crossValidate(samples, { k = 5, ...opts } = {}) {
+  // 找出所有不重複的組別；折數 kk 至少 2、最多等於組別數
   const groups = [...new Set(samples.map((s) => s.group))];
   const kk = Math.max(2, Math.min(k, groups.length));
+  // 每個組別輪流分配到第 0、1、2…折
   const foldOf = Object.fromEntries(groups.map((g, i) => [g, i % kk]));
   const probs = Array(samples.length).fill(null);
   for (let f = 0; f < kk; f++) {
+    // 不在第 f 折的拿來訓練；在第 f 折的記下索引拿來測試
     const trainS = samples.filter((s) => foldOf[s.group] !== f);
     const testIdx = samples.map((s, i) => (foldOf[s.group] === f ? i : -1)).filter((i) => i >= 0);
+    // 訓練或測試資料是空的、或訓練資料只有一種標籤（學不出東西）→ 跳過這折
     if (!trainS.length || !testIdx.length || new Set(trainS.map((s) => s.label)).size < 2) continue;
     const { X, y } = toXY(trainS);
     const m = train(X, y, opts);
@@ -116,6 +153,10 @@ export function crossValidate(samples, { k = 5, ...opts } = {}) {
 }
 
 /** 混淆矩陣與常用指標（門檻 thr 以上判為「可信」） */
+// 輸入：y 真實標籤、scores 預測機率（null 的跳過不算）、thr 門檻
+// 混淆矩陣四格：tp 真陽性（可信且判可信）、fp 假陽性（不可信卻判可信）、
+//               tn 真陰性（不可信且擋下）、fn 假陰性（可信卻被擋下）
+// 輸出：四格數量與準確率、敏感度、特異度、精確度（分母是 0 時為 NaN）
 export function evaluate(y, scores, thr = 0.5) {
   let tp = 0, fp = 0, tn = 0, fn = 0;
   y.forEach((t, i) => {
@@ -126,6 +167,7 @@ export function evaluate(y, scores, thr = 0.5) {
   const n = tp + fp + tn + fn;
   return {
     n, tp, fp, tn, fn,
+    // accuracy 準確率：全部讀數中判斷正確的比例
     accuracy: n ? (tp + tn) / n : NaN,
     sensitivity: tp + fn ? tp / (tp + fn) : NaN,   // 真的可信的讀數中，有多少被判為可信
     specificity: tn + fp ? tn / (tn + fp) : NaN,   // 真的不可信的讀數中，有多少被擋下來
@@ -134,15 +176,22 @@ export function evaluate(y, scores, thr = 0.5) {
 }
 
 /** ROC 曲線與 AUC：把門檻從高到低掃過一遍；AUC = 0.5 是亂猜，1.0 是完美 */
+// ROC 曲線：橫軸 = 假陽性率（不可信的被誤判為可信的比例），縱軸 = 真陽性率（可信的被正確判出的比例）；
+// 每個門檻對應曲線上一個點。AUC = 曲線下的面積。
+// 輸入：y 真實標籤、scores 預測分數；輸出：{ points: [[F, T], ...] 曲線上的點, auc }
+// 只有一種標籤時無法計算，回傳對角線和 NaN
 export function roc(y, scores) {
   const pts = y.map((t, i) => ({ t, s: scores[i] })).filter((p) => p.s !== null && p.s !== undefined);
+  // P = 可信的數量、N = 不可信的數量
   const P = pts.filter((p) => p.t === 1).length, N = pts.length - P;
   if (!P || !N) return { points: [[0, 0], [1, 1]], auc: NaN };
+  // 分數由高到低排序：門檻逐步降低，每多放進一筆，就更新 tp 或 fp
   pts.sort((a, b) => b.s - a.s);
   const points = [[0, 0]];
   let tp = 0, fp = 0, auc = 0, prevF = 0, prevT = 0;
   for (let i = 0; i < pts.length; i++) {
     if (pts[i].t === 1) tp++; else fp++;
+    // 分數相同的幾筆要一起處理，所以只在「下一筆分數不同」或最後一筆時才加一個點
     if (i === pts.length - 1 || pts[i + 1].s !== pts[i].s) {
       const F = fp / N, T = tp / P;
       auc += ((F - prevF) * (T + prevT)) / 2;           // 梯形法求面積
@@ -164,7 +213,10 @@ export function roc(y, scores) {
  * 2、3 是「只看 SNR」擋不住、需要同時看其他特徵（背景燈光、頭部位移、心率跳動）的情況，
  * 正是我們實測遇到的問題。
  */
+// 輸入：nGroups 模擬幾次校正（幾位受試者）、perGroup 每次幾筆
+// 輸出：樣本陣列 [{ group, features, rppg, ref, label, demo: true }, ...]
 export function makeDemoData(nGroups = 10, perGroup = 12) {
+  // randn：產生「標準常態分布」的隨機數（平均 0、標準差 1），用 Box–Muller 方法由兩個均勻隨機數換算
   const randn = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
   const out = [];
   for (let g = 0; g < nGroups; g++) {
@@ -176,6 +228,8 @@ export function makeDemoData(nGroups = 10, perGroup = 12) {
       const moving = Math.random() < 0.12;               // 這一秒頭在動
       const artifact = flicker || moving;
       const pos = () => 0.6 + 0.4 * Math.abs(randn());   // 正的隨機倍數
+      // 依上面的情況產生 8 個特徵：訊號好（s 大）→ SNR 高、各區差異小、心率穩定、臉較大較亮；
+      // 頭在動 → 位移、各區差異、心率跳動變大；有燈 / 頻閃 → 背景燈光波動變大
       const f = {
         snr: 1.5 + 1.8 * s + (artifact ? 1.0 : 0) + randn() * 0.8,    // 假峰值會讓 SNR 偏高
         roiSnrMean: 1 + 1.6 * s + (artifact ? 0.7 : 0) + randn() * 0.8,
@@ -186,6 +240,7 @@ export function makeDemoData(nGroups = 10, perGroup = 12) {
         brightness: 135 + 18 * s + randn() * 20,
         lightSnr: (lamp ? 4 : 0) + (flicker ? 3 : 0) + randn() * 1.5,
       };
+      // ref：模擬的真實心率（70~105 BPM）；err：模擬的 rPPG 誤差
       const ref = 70 + Math.random() * 35;
       const err = artifact
         ? (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 25)   // 抓到假峰值：差很多

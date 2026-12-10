@@ -12,15 +12,26 @@
 //
 // 同一位受試者的兩個音樂條件（A 與 B）要聽「同一段音樂」，才是公平的對照：
 // 第一個音樂條件播放時順便錄下來（素材模式則記下交叉淡化的時間表），第二個條件原樣重播。
+//
+// 在 AI 臨場教練網站中：coach.js 用這個檔案的 health（檢查後端）、loadStems（載入素材）、
+// libraryTrack（音樂庫）、arousalFromDf（Δf → 喚醒度）、lyriaRequest（組開始訊息）和 LiveMusic（即時串流）。
+// api 物件裡的其他功能是原專案「控制台」頁面用的。
+//
+// 名詞：
+//   WebSocket：瀏覽器和伺服器之間「一直開著」的雙向連線，適合持續傳送音訊這種即時資料。
+//   Promise / async / await：處理「要等一下才有結果」的工作（例如網路請求）的寫法。
 // ============================================================
 
 import { app } from './app.js';
 import { DEPLOY } from './config.js';
 
+// TIMEOUT_MS：連 AI 即時音樂時，最多等 10 秒收到第一段音訊，超過就算失敗
 const TIMEOUT_MS = 10000;
+// clamp：把 x 限制在 lo ~ hi 之間
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
 /** 網頁是不是在自己電腦上開的（localhost） */
+// 輸出：true / false（看網址的主機名稱是不是本機）
 export function isLocalPage() {
   return ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 }
@@ -31,8 +42,10 @@ export function isLocalPage() {
  *   2. 在自己電腦上開 → 跟網頁同一個（Python 後端同時提供網頁）
  *   3. 在 Vercel 上開 → js/config.js 寫的 Render 網址
  */
+// （AI 臨場教練網站：config.js 的 backendUrl 是空的 → 用網站自己的網址，由 Cloudflare Worker 轉送到 Render）
+// 輸出：後端網址字串，結尾不含斜線（.replace(/\/+$/, '') 會去掉結尾的 /）
 export function backendBase() {
-  const u = ((app.settings && app.settings.musicBackendUrl) || '').trim().replace(/\/+$/, '');
+  const u =((app.settings && app.settings.musicBackendUrl) || '').trim().replace(/\/+$/, '');
   if (u) return u;
   if (isLocalPage() || !DEPLOY.backendUrl) return location.origin;
   return DEPLOY.backendUrl.replace(/\/+$/, '');
@@ -43,16 +56,24 @@ function accessCode() {
   return (app.settings && app.settings.musicAccessCode) || '';
 }
 
+// withTimeout：幫一個 Promise 加上時間限制。
+// 用 Promise.race 讓「原本的工作」和「ms 毫秒後丟出 timeout 錯誤」賽跑，誰先完成就用誰的結果。
+// 輸入：promise、ms 毫秒；輸出：新的 Promise（超時會失敗，錯誤訊息 'timeout'）
 function withTimeout(promise, ms) {
   return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 }
 
+// getJson：對後端發出 GET 請求並解析 JSON。
+// 輸入：path 路徑（例如 '/api/health'）、ms 最多等幾毫秒；輸出：解析好的 JSON 物件。
+// cache: 'no-store' = 不使用瀏覽器快取，每次都拿最新狀態；HTTP 狀態碼不是 2xx 就丟出錯誤
 async function getJson(path, ms = 3000) {
   const r = await withTimeout(fetch(backendBase() + path, { cache: 'no-store' }), ms);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
 
+// postJson：對後端發出 POST 請求，把 body 轉成 JSON 送出，再解析回應的 JSON。
+// 輸入：path 路徑、body 要送的資料、ms 最多等幾毫秒（預設 30 秒）；輸出：回應的 JSON 物件。
 async function postJson(path, body, ms = 30000) {
   const r = await withTimeout(fetch(backendBase() + path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
@@ -75,6 +96,11 @@ export async function health(ms = 2500) {
 }
 
 /** 後端 API（控制台用） */
+// 每個欄位都是一個呼叫後端的小函式：
+//   config 讀後端設定；setKey 設定 Lyria 金鑰；checkCode 檢查存取密碼；test 試播 AI 音樂
+//   monitor 讀取後端的即時監控紀錄（after = 只要這個編號之後的）
+//   stems / makeStems / cancelStems 查詢 / 產生 / 取消預先生成的素材
+//   library 查詢音樂庫（coach.js 透過 libraryTrack 用到）
 export const api = {
   config: () => getJson('/api/config'),
   setKey: (key) => postJson('/api/config/key', { key }),
@@ -87,10 +113,14 @@ export const api = {
   library: () => getJson('/api/music/library'),
 };
 
+// fileUrl：組出後端某個音樂檔的下載網址。
+// encodeURIComponent 會把檔名裡的特殊字元（空白、中文等）轉成網址可用的格式。
 export function fileUrl(name) {
   return backendBase() + '/api/music/file/' + encodeURIComponent(name);
 }
 
+// decodeFile：從後端下載音樂檔（最多等 30 秒），再用 AudioContext 解碼成 AudioBuffer（可直接播放的音訊資料）。
+// 輸入：ctx = AudioContext、name = 檔名；輸出：AudioBuffer
 async function decodeFile(ctx, name) {
   const r = await withTimeout(fetch(fileUrl(name)), 30000);
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -98,6 +128,7 @@ async function decodeFile(ctx, name) {
 }
 
 /** 從音樂庫拿最新的一首（AudioBuffer）；沒有就回傳 null */
+// 實際回傳 { buffer, label }：label = 這首歌的提示詞（沒有就用檔名），任何錯誤都回傳 null
 export async function libraryTrack(ctx) {
   try {
     const j = await api.library();
@@ -113,10 +144,12 @@ export async function libraryTrack(ctx) {
  * 載入最新一組預先生成的 AI 音樂素材 → { calm, focus, set }；沒有就回傳 null
  * 先問後端；後端沒有（或連不到、在睡覺）就用網站內建的那一組（music/ 資料夾，放上 Vercel 的版本）
  */
+// 輸入：ctx = AudioContext、setId = 指定要哪一組（不給就拿最新的第一組）
 export async function loadStems(ctx, setId) {
   try {
     const j = await api.stems();
     const set = setId ? (j.sets || []).find((x) => x.id === setId) : (j.sets || [])[0];
+    // 找到了：同時下載並解碼放鬆版和專注版（Promise.all = 兩件事一起做，都完成才繼續）
     if (set) {
       const [calm, focus] = await Promise.all([decodeFile(ctx, set.calm), decodeFile(ctx, set.focus)]);
       return { calm, focus, set };
@@ -128,12 +161,15 @@ export async function loadStems(ctx, setId) {
 }
 
 /** 網站內建的 AI 音樂素材（music/stems.json），不需要後端 */
+// 輸出：{ calm, focus, set }（set 會多一個 builtin: true 標記），失敗就回傳 null
+// import.meta.url = 這個 JS 檔本身的網址，用它算出 ../music/ 資料夾的位置，不管網站放在哪個網址都找得到
 async function builtinStems(ctx) {
   try {
     const base = new URL('../music/', import.meta.url);
     const r = await withTimeout(fetch(new URL('stems.json', base), { cache: 'no-store' }), 5000);
     if (!r.ok) return null;
     const set = await r.json();
+    // load：下載一個音檔（最多等 60 秒，檔案較大）並解碼成 AudioBuffer
     const load = async (name) => ctx.decodeAudioData(await (await withTimeout(fetch(new URL(name, base)), 60000)).arrayBuffer());
     const [calm, focus] = await Promise.all([load(set.calm), load(set.focus)]);
     return { calm, focus, set: { ...set, builtin: true } };
@@ -146,6 +182,8 @@ async function builtinStems(ctx) {
  * Δf → 喚醒度 a（0 = 最放鬆、1 = 最專注）
  * a = (Δf − 放鬆區最低) ÷ (專注區最高 − 放鬆區最低)；後端 music_control.py 用同一條公式
  */
+// 以預設值為例：Δf = 6 Hz → 0、Δf = 20 Hz → 1、Δf = 10 Hz → 約 0.29。
+// Δf 不是數字或設定不合理時回傳 0.4（偏放鬆的中間值）；結果限制在 0~1。
 export function arousalFromDf(df, s) {
   const lo = s.relaxMin, hi = s.focusMax;
   if (!Number.isFinite(df) || hi <= lo) return 0.4;
@@ -159,6 +197,8 @@ export function musicBpm(s, baseline) {
 }
 
 /** 給後端的閉環音樂換算設定 */
+// 輸出：{ enabled: 是否啟用閉環（沒指定就看 musicAdaptive）, calm/focus: 放鬆/專注的提示詞,
+//         df_lo/df_hi: Δf 的最低與最高（後端用來把 Δf 換成喚醒度）}
 export function steerSpec(s, enabled) {
   return {
     enabled: enabled ?? s.musicAdaptive !== false,
@@ -168,6 +208,8 @@ export function steerSpec(s, enabled) {
 }
 
 /** 整段音樂固定的設定（速度、調性、引導強度）＋閉環關閉時用的固定密度與明亮度 */
+// 輸入：s 設定、bpm 速度。輸出給 Lyria 的設定：bpm 速度、scale 調性、guidance 遵守提示詞的程度、
+// mute_drums 關掉鼓（放鬆用）、mute_bass 不關貝斯、density 音符密度、brightness 明亮度。
 export function musicConfig(s, bpm) {
   return {
     bpm, scale: s.musicScale || 'C_MAJOR_A_MINOR', guidance: s.musicGuidance ?? 3.5,
@@ -176,6 +218,9 @@ export function musicConfig(s, bpm) {
 }
 
 /** 由設定組出要送給後端的開始訊息 */
+// 輸入：s 設定；opts 可選參數：prompt 提示詞、client 呼叫者（coach.js 傳 'coach'）、record 是否存進音樂庫、
+//       adaptive 是否開閉環、bpm、baseline 基線心率、df 初始 Δf、arousal 初始喚醒度
+// 輸出：一個物件，LiveMusic.start 會把它加上 type: 'start' 後送給後端
 export function lyriaRequest(s, opts = {}) {
   const prompt = opts.prompt || s.musicPrompt;
   return {
@@ -195,7 +240,10 @@ export function lyriaRequest(s, opts = {}) {
  * 即時 AI 音樂串流
  * live.start() 成功（收到第一段音訊）才 resolve；失敗會 reject，呼叫端改用備援
  */
+// 使用方式：new LiveMusic(audioEngine) → start(請求) → 播放中用 steer() 送閉環指令 → stop()
 export class LiveMusic {
+  // 輸入：audio = AudioEngine，收到的音訊會交給它的 pushMusicPcm 播放
+  //   ws：WebSocket 連線；saved：後端存進音樂庫的檔名
   constructor(audio) {
     this.audio = audio;
     this.ws = null;
@@ -207,18 +255,30 @@ export class LiveMusic {
     this.lastError = null;   // { code, message }
   }
 
+  // start：連線到後端的 /ws/music 並開始串流。
+  // 輸入：req = lyriaRequest() 組好的開始訊息；輸出：Promise（收到第一段音訊 → 成功；出錯/逾時 → 失敗）
   start(req) {
     return new Promise((resolve, reject) => {
+      // 把 http:// 換成 ws://（https:// 換成 wss://），得到 WebSocket 網址
       const url = backendBase().replace(/^http/, 'ws') + '/ws/music';
       let gotAudio = false;
+      // settled：這個 Promise 是否已經有結果（成功或失敗只能決定一次）
       let settled = false;
+      // done：只在第一次呼叫時生效，並取消逾時計時器
       const done = (fn, v) => { if (!settled) { settled = true; clearTimeout(timer); fn(v); } };
+      // 10 秒內沒收到音訊 → 失敗並關閉連線
       const timer = setTimeout(() => { done(reject, new Error('timeout')); this.stop(); }, TIMEOUT_MS);
       let ws;
       try { ws = new WebSocket(url); } catch (e) { done(reject, e); return; }
+      // 二進位資料（音訊）用 ArrayBuffer 格式接收
       ws.binaryType = 'arraybuffer';
       this.ws = ws;
+      // 連線建立後，送出開始訊息
       ws.onopen = () => ws.send(JSON.stringify({ type: 'start', ...req }));
+      // 收到訊息：不是文字 = 音訊資料 → 交給聲音引擎播放（第一段到達時 Promise 成功）；
+      // 是文字 = JSON 控制訊息，依 type 分別處理：
+      //   error 錯誤、ready 連線資訊、format 音訊格式、steer 後端目前的調整狀態、
+      //   saved 已存進音樂庫、filtered Lyria 因內容規則擋下某個提示詞
       ws.onmessage = (ev) => {
         if (typeof ev.data !== 'string') {
           this.audio.pushMusicPcm(ev.data);
@@ -239,6 +299,8 @@ export class LiveMusic {
         if (m.type === 'saved') this.saved = m.file;
         if (m.type === 'filtered') console.warn('Lyria 擋下提示詞：', m.text);
       };
+      // 連線錯誤 → 失敗。連線關閉 → 如果還沒成功就算失敗；
+      // 如果已經在播放中（gotAudio）而且這還是目前的連線（不是我們自己呼叫 stop 關掉的），就呼叫 onError 讓呼叫端改用備援
       ws.onerror = () => done(reject, new Error('ws_error'));
       ws.onclose = () => {
         done(reject, new Error('closed'));
@@ -262,10 +324,13 @@ export class LiveMusic {
     this.send({ type: 'prompts', prompts });
   }
 
+  // send：把物件轉成 JSON 文字送給後端；只有連線是「已開啟」狀態（readyState === 1）才送
   send(obj) {
     if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(obj));
   }
 
+  // stop：結束串流。先把 this.ws 設成 null（這樣 onclose 不會誤以為是意外斷線），
+  // 送出 stop 訊息讓後端好好收尾，1.5 秒後再關閉連線。
   stop() {
     const ws = this.ws;
     this.ws = null;

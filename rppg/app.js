@@ -1,5 +1,18 @@
-// [AI Coach copy] Minimal stand-in for the original project's shared app state.
-// music.js only reads app.settings (backend URL and the cloud demo password), so this module exposes the
-// settings used by the coach (see SETTINGS in coach.js, which fills this object in).
+// ============================================================
+// [AI Coach 複製版] 原專案「共用程式狀態」的最小替身
+//
+// 這個檔案在整個網站中的角色：
+//   原本隊友的 rPPG 專案（rppg-binaural）有一個很大的 app.js，存放整個網頁共用的狀態。
+//   搬到 AI 臨場教練網站時，我們只需要其中一小部分，所以這裡只留一個空殼。
+//
+// 誰會用到它：
+//   music.js 只會讀 app.settings 裡的設定（後端網址、雲端示範用的存取密碼），
+//   所以這個模組只要提供一個 settings 物件就好。
+//   實際的設定值由 coach.js 的 SETTINGS 在載入時用 Object.assign 填進來。
+//
+// 注意：網站主頁面也有一個 app.js（在專案根目錄），那是不同的檔案，別搞混。
+// ============================================================
 
+// 共用狀態物件：settings 一開始是空的 {}，之後由 coach.js 填入設定值。
+// 因為 JS 的物件是「傳參考」，大家 import 到的都是同一個物件，所以 coach.js 改了，music.js 也看得到。
 export const app = { settings: {} };

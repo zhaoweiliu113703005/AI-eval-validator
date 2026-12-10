@@ -9,7 +9,11 @@
 //    網頁的檔案任何人都能看到，金鑰只放在 Render 的 Environment（GEMINI_API_KEY）。
 // ============================================================
 
+// DEPLOY：部署相關設定，目前只有一個欄位 backendUrl（音樂後端的網址）。
+// music.js 會讀這個值來決定要把音樂請求送到哪裡。
 export const DEPLOY = {
-  // [AI Coach copy] empty = same address as the website; the Cloudflare Worker forwards music requests to Render
+  // [AI Coach 複製版] 留空字串 = 跟網站同一個網址；
+  // 在 AI 臨場教練網站上，是由 Cloudflare Worker（雲端轉接程式）把音樂相關的請求轉送到 Render 後端，
+  // 所以網頁本身不需要知道 Render 的網址。
   backendUrl: '',
 };
