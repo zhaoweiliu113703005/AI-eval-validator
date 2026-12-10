@@ -143,6 +143,7 @@ async function presentQuestions(form, env, lang) {
   const n = Math.max(1, Math.min(5, Number(form.get("qcount") || 3) || 3));
   const talk = String(form.get("transcript") || "").trim().slice(0, 8000);
   const course = String(form.get("course") || "").trim().slice(0, 120);
+  const slides = String(form.get("slides") || "").trim().slice(0, 6000);   // text read from the slides in the browser
   const group = Math.floor(Number(form.get("group")));   // group number from the warm-up ("which group are you?")
   const groupLine = group > 0 && group < 100
     ? (lang === "en" ? `The students are group ${group}; you may start a question with "Group ${group}," now and then.\n`
@@ -153,7 +154,8 @@ async function presentQuestions(form, env, lang) {
   const p = persona("professor", lang);
   const system = (lang === "en" ? `You are a ${p.role}. Your style: ${p.style}\n` : `你是一位${p.role}。說話風格：${p.style}\n`)
     + groupLine + PRESENT_RULES[lang].replace("{n}", n);
-  const user = (lang === "en" ? `Course / topic: ${course || "(not given)"}\n\nTranscript:\n` : `課程與報告主題：${course || "（沒有提供）"}\n\n逐字稿：\n`) + talk;
+  const slideBlock = !slides ? "" : lang === "en" ? `Slide text ([n] = slide number):\n${slides}\n\n` : `投影片文字（[n] 是第幾頁）：\n${slides}\n\n`;
+  const user = (lang === "en" ? `Course / topic: ${course || "(not given)"}\n\n${slideBlock}Transcript:\n` : `課程與報告主題：${course || "（沒有提供）"}\n\n${slideBlock}逐字稿：\n`) + talk;
   try {
     const out = parseJson(await chat(env, system, user, { maxTokens: 600 }));
     const list = (Array.isArray(out.questions) ? out.questions : []).map((q) => String((q && q.text) || q || "").trim()).filter((x) => x.length > 3).slice(0, n);

@@ -39,11 +39,11 @@
       jdHint: "貼了之後，AI 會挑出這個職缺最重視的能力來出題與評分；沒貼就依領域和職缺名稱出題。",
       modeLabel: "練習模式", modeShortI: "依履歷出題，回答不具體會追問", modeShortP: "完整講完報告，AI 再依內容提問",
       analysis: "分析項目", ready: "準備清單", readyCam: "鏡頭與麥克風：開始後會請你允許", readyPhones: "請戴耳機：放鬆音樂和面試官的聲音才不會被麥克風收進去", readyYes: "已提供", readyNo: "尚未提供",
-      uploadFile: "上傳檔案", fileTypes: "PDF、Word、TXT、MD、JPG、PNG・最大 10MB・也可以拖曳到上方",
-      fileSent: "檔案會直接交給 AI 讀取；上面的文字框可以再補充說明。", removeFile: "移除檔案",
-      errType: "只支援 PDF、Word（.docx）、TXT、Markdown（.md）、JPG、PNG。舊版 .doc 請先另存成 .docx。", errBig: "檔案超過 10 MB。",
+      uploadFile: "上傳檔案", fileTypes: "PDF、Word（.docx）、TXT、MD・最大 10MB・也可以拖曳到上方；檔案的文字會放進文字框",
+      fileSent: "已把檔案的文字放進上面的文字框，AI 讀的就是這段，可以再修改。", fileReading: "正在讀取檔案的文字…", errNoText: "讀不到這個檔案的文字（可能是掃描檔或圖片），請直接把文字貼上。", removeFile: "移除檔案",
+      errType: "只支援 PDF、Word（.docx）、TXT、Markdown（.md）。舊版 .doc 請先另存成 .docx；圖片請改貼文字。", errBig: "檔案超過 10 MB。",
       resume: "你的履歷", resumePh: "貼上學歷、實習、社團、競賽經歷，面試官會從這裡挑題目深入追問。",
-      course: "課程與報告主題", coursePh: "例：深度學習概論／期中專題報告", upload: "上傳簡報", uploadHint: "支援 .pptx、.pdf，AI 會依內容提問",
+      course: "課程與報告主題", coursePh: "例：深度學習概論／期中專題報告", upload: "上傳簡報", uploadHint: "支援 .pptx、.pdf，AI 會參考投影片的文字提問", slidesReading: "正在讀取投影片的文字…", slidesRead: "{name}：已讀出 {n} 頁的文字，AI 提問時會參考", slidesFail: "讀不到這份簡報的文字（可能是圖片或掃描檔），AI 會只依你的口頭報告提問。",
       qcount: "報告後提問數", speakLang: "練習語言",
       step3: "3　分析項目", relaxOpt: "偵測到我很緊張時，提示我可以一邊回答、一邊播放依心率調整的音樂（需戴耳機）",
       privacy: "鏡頭畫面只在你的瀏覽器裡分析，不會上傳；只有你上傳的檔案和文字（履歷、職缺說明、逐字稿）會送給 AI 出題與評分。",
@@ -122,7 +122,7 @@
       sttLoading: "語音辨識模型下載中 {p}%（第一次約 200 MB，之後瀏覽器會記住）", sttFail: "語音辨識無法使用，請直接打字作答。", micLevel: "麥克風音量", typePh: "在這裡輸入你的回答",
       micFail: "無法使用麥克風，請檢查瀏覽器權限；也可以直接打字作答。", followLabel: "第 {n} 題・追問",
       ivEnd: "今天的面試就到這裡，謝謝你。", ended: "面試結束，辛苦了！", toReport: "看回饋報告",
-      aiLoading: "AI 正在依你的回答評分、寫逐題回饋，大約 10 到 30 秒…", aiFail: "AI 回饋暫時無法產生（{r}），下面顯示的是範例。",
+      aiLoading: "AI 正在依你的回答評分、寫逐題回饋，大約 10 到 30 秒…", aiFail: "AI 回饋暫時無法產生（{r}），可能是 AI 服務太忙。請等幾秒再按「重新產生」。", aiRetry: "重新產生",
       realNoteAi: "心率、表情與音樂是這次練習的實際量測；總分與逐題回饋由 AI 依你的回答產生。", shortNoteAi: "這次練習不到 30 秒，心率與表情的資料不夠畫圖；總分與逐題回饋由 AI 依你的回答產生。", fuOnce: "・追問 1 次", noAnswers: "這次沒有作答紀錄，所以沒有逐題回饋。", noAnsHead: "這次沒有回答任何題目，所以沒有總分。至少回答一題，AI 才會依你的回答評分並給建議。", noChart: "這次練習不到 30 秒，心率與表情的資料不夠畫成圖。",
       reportSubI: "模擬面試", reportSubP: "課堂報告", sep: "・",
       chartExpr: "表情緊繃程度", chartExprSub: "負面表情比例 %・虛線是暖身時（表情辨識 CNN）",
@@ -183,11 +183,11 @@
       jdHint: "If you paste it, the AI focuses its questions and scoring on what this job values most. Otherwise it uses the field and position name.",
       modeLabel: "Practice mode", modeShortI: "Questions from your resume, with follow-ups", modeShortP: "Give your full talk, then answer questions",
       analysis: "Analysis", ready: "Checklist", readyCam: "Camera and mic: you will be asked when it starts", readyPhones: "Please wear headphones, so the music and the interviewer’s voice are not picked up by your mic", readyYes: "Added", readyNo: "Not yet",
-      uploadFile: "Upload file", fileTypes: "PDF, Word, TXT, MD, JPG, PNG · up to 10 MB · or drag it onto the box",
-      fileSent: "The AI reads this file directly. You can add notes in the text box above.", removeFile: "Remove file",
-      errType: "Only PDF, Word (.docx), TXT, Markdown (.md), JPG, and PNG are supported. Save old .doc files as .docx first.", errBig: "The file is larger than 10 MB.",
+      uploadFile: "Upload file", fileTypes: "PDF, Word (.docx), TXT, MD · up to 10 MB · or drag it onto the box; the file’s text goes into the box",
+      fileSent: "The file’s text is now in the box above. That text is what the AI reads, and you can edit it.", fileReading: "Reading the file’s text…", errNoText: "No text could be read from this file (it may be a scan or an image). Paste the text instead.", removeFile: "Remove file",
+      errType: "Only PDF, Word (.docx), TXT, and Markdown (.md) are supported. Save old .doc files as .docx first; for images, paste the text instead.", errBig: "The file is larger than 10 MB.",
       resume: "Your resume", resumePh: "Paste your education, internships, clubs, and competitions. The interviewer will pick from these.",
-      course: "Course and topic", coursePh: "e.g. Intro to Deep Learning / Midterm project", upload: "Upload slides", uploadHint: ".pptx or .pdf; the AI asks questions based on them",
+      course: "Course and topic", coursePh: "e.g. Intro to Deep Learning / Midterm project", upload: "Upload slides", uploadHint: ".pptx or .pdf; the AI uses the slide text for its questions", slidesReading: "Reading the slide text…", slidesRead: "{name}: text read from {n} pages; the AI will use it for its questions", slidesFail: "No text could be read from these slides (they may be images or a scan). The AI will ask about your talk only.",
       qcount: "Questions after presentation", speakLang: "Practice language",
       step3: "3　Analysis", relaxOpt: "When I seem very nervous, offer music that adjusts to my heart rate while I keep answering (headphones needed)",
       privacy: "Camera video is analyzed only in your browser and never uploaded. Only your uploaded files and text (resume, job description, transcript) are sent to the AI for questions and scoring.",
@@ -266,7 +266,7 @@
       sttLoading: "Downloading the speech model {p}% (about 200 MB the first time; the browser keeps it)", sttFail: "Speech recognition isn’t available. Please type your answer.", micLevel: "Microphone level", typePh: "Type your answer here",
       micFail: "Couldn’t use the microphone. Check browser permissions, or type your answer.", followLabel: "Question {n} · Follow-up",
       ivEnd: "That’s all for today’s interview. Thank you.", ended: "Interview finished. Well done!", toReport: "See feedback report",
-      aiLoading: "The AI is scoring your answers and writing feedback, about 10 to 30 seconds…", aiFail: "AI feedback isn’t available right now ({r}). A sample is shown below.",
+      aiLoading: "The AI is scoring your answers and writing feedback, about 10 to 30 seconds…", aiFail: "AI feedback isn’t available right now ({r}); the AI service may be busy. Wait a few seconds, then press “Try again”.", aiRetry: "Try again",
       realNoteAi: "Heart rate, expression, and music are measured from this session; the score and per-question feedback are written by the AI from your answers.", shortNoteAi: "This session was under 30 seconds, so there is not enough heart-rate and expression data for charts; the score and per-question feedback are written by the AI from your answers.", fuOnce: " · 1 follow-up", noAnswers: "No answers were recorded this time, so there is no per-question feedback.", noAnsHead: "You did not answer any question this time, so there is no score. Answer at least one question and the AI will score it and give suggestions.", noChart: "This session was under 30 seconds, so there is not enough heart-rate and expression data to draw charts.",
       reportSubI: "Mock interview", reportSubP: "Class presentation", sep: " · ",
       chartExpr: "Facial tension", chartExprSub: "Share of negative expressions, % · dashed line is your warm-up (expression CNN)",
@@ -307,7 +307,8 @@
     // Setup form values, kept here so re-rendering (mode / language switch) doesn't wipe what the user typed.
     // These are what the backend /api/start call will need.
     form: { track: 0, job: 0, jd: "", resume: "", speakLang: "", qcount: 3, relax: true, course: "" },  // speakLang "" = follow UI language; report uses the same language
-    files: { jd: null, resume: null },  // attached File objects, sent as-is to the backend (see buildStartForm)
+    files: { jd: null, resume: null },  // { name, size, text } of an uploaded file whose text was added to the box
+    slides: null,                       // { name, pages, text } read from the uploaded slides (presentation mode)
     camStream: null,
     camError: false
   };
@@ -639,11 +640,72 @@
     </div>`;
   }
 
-  // ---------- file attachments (job description / resume) ----------
-  // Files are NOT parsed in the browser. They are kept as File objects and sent as-is to the backend,
-  // which passes them to Gemini. Gemini reads PDF, images, and plain text directly;
-  // .docx is not supported by Gemini, so the backend must convert it to text first (e.g. python-docx).
-  const ACCEPT = [".pdf", ".docx", ".txt", ".md", ".png", ".jpg", ".jpeg"];
+  // ---------- file attachments (job description / resume / slides) ----------
+  // The AI only reads text, so files are turned into text here in the browser: PDF with pdf.js (loaded from a CDN
+  // on first use), Word .docx and PowerPoint .pptx by unzipping their XML, and plain text as is. For the resume and
+  // job description the text is put into the text box, so the user sees (and can edit) exactly what the AI reads.
+  const ACCEPT = [".pdf", ".docx", ".txt", ".md"];
+  const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/";
+  let pdfjs = null;
+  async function pdfPages(file) {
+    if (!pdfjs) {
+      pdfjs = await import(PDFJS + "build/pdf.min.mjs");
+      pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + "build/pdf.worker.min.mjs";
+    }
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), cMapUrl: PDFJS + "cmaps/", cMapPacked: true, isEvalSupported: false }).promise;
+    const pages = [];
+    for (let i = 1; i <= Math.min(doc.numPages, 60); i++) {
+      const c = await (await doc.getPage(i)).getTextContent();
+      pages.push(c.items.map((it) => (it.str || "") + (it.hasEOL ? "\n" : "")).join(""));
+    }
+    doc.destroy();
+    return pages;
+  }
+  // A .docx / .pptx file is a zip archive: returns [{ name, xml }] for the entries whose name passes `want`.
+  async function zipEntries(buf, want) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf), out = [];
+    let eocd = -1;   // end of central directory record
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) return out;
+    let p = dv.getUint32(eocd + 16, true);
+    for (let k = dv.getUint16(eocd + 10, true); k > 0 && p + 46 <= u8.length; k--) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const local = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
+      if (want(name) && (method === 0 || method === 8)) {
+        const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+        const data = u8.subarray(start, start + size);
+        const xml = method === 0 ? new TextDecoder().decode(data)
+          : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+        out.push({ name, xml });
+      }
+      p += 46 + nlen + elen + clen;
+    }
+    return out;
+  }
+  const xmlText = (xml) => xml
+    .replace(/<\/(w|a):p>/g, "\n").replace(/<(w|a):br\/>/g, "\n").replace(/<w:tab\/>/g, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  // PDFs often store CJK characters as "Kangxi radical" look-alikes (⾏ instead of 行): map them back
+  const tidyDoc = (s) => s.replace(/[\u2E80-\u2FDF]/g, (c) => c.normalize("NFKC")).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  // -> { text, pages }; text is "" when nothing could be read (a scan, images only, or a broken file)
+  async function fileToText(file) {
+    const name = file.name.toLowerCase();
+    let pages;
+    if (name.endsWith(".pdf")) pages = await pdfPages(file);
+    else if (name.endsWith(".docx")) pages = (await zipEntries(await file.arrayBuffer(), (n) => n === "word/document.xml")).map((e) => xmlText(e.xml));
+    else if (name.endsWith(".pptx")) {
+      const num = (n) => Number((/(\d+)\.xml$/.exec(n) || [0, 0])[1]);
+      pages = (await zipEntries(await file.arrayBuffer(), (n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)))
+        .sort((a, b) => num(a.name) - num(b.name)).map((e) => xmlText(e.xml));
+    } else pages = [await file.text()];
+    const kept = pages.map(tidyDoc);
+    const text = pages.length > 1 ? kept.map((x, i) => (x ? `[${i + 1}] ${x}` : "")).filter(Boolean).join("\n\n") : kept[0] || "";
+    return { text: tidyDoc(text), pages: kept.filter(Boolean).length };
+  }
   const MAX_FILE = 10 * 1024 * 1024;
   const fmtSize = (b) => (b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1024 / 1024).toFixed(1) + " MB");
 
@@ -657,13 +719,52 @@
     if (row) row.outerHTML = uploadRow(key);
     refreshReady();
   }
-  function handleUpload(key, file) {
+  // Resume / job description file -> its text is added to the text box (the file itself is not sent).
+  async function handleUpload(key, file) {
     if (!file) return;
     if (!ACCEPT.some((ext) => file.name.toLowerCase().endsWith(ext))) return setFileStatus(key, t.errType, true);
     if (file.size > MAX_FILE) return setFileStatus(key, t.errBig, true);
-    state.files[key] = file;
+    setFileStatus(key, t.fileReading, false);
+    let text = "";
+    try { text = (await fileToText(file)).text; } catch (e) { console.warn("file text:", e); }
+    if (!text) return setFileStatus(key, t.errNoText, true);
+    const cur = state.form[key].trim();
+    const add = text.slice(0, Math.max(0, ATTACH[key].max - cur.length - 2));
+    state.form[key] = (cur ? cur + "\n\n" : "") + add;
+    state.files[key] = { name: file.name, size: file.size, text: add };
+    const box = $(key + "Text"), count = $(key + "Count");
+    if (box) box.value = state.form[key];
+    if (count) count.textContent = `${state.form[key].length} / ${ATTACH[key].max}`;
     refreshUpload(key);
   }
+  // Removing the file also takes its text out of the box (if the user has not edited that part).
+  function removeUpload(key) {
+    const f = state.files[key];
+    if (f && f.text && state.form[key].includes(f.text)) {
+      state.form[key] = state.form[key].replace(f.text, "").trim();
+      const box = $(key + "Text"), count = $(key + "Count");
+      if (box) box.value = state.form[key];
+      if (count) count.textContent = `${state.form[key].length} / ${ATTACH[key].max}`;
+    }
+    state.files[key] = null;
+    refreshUpload(key);
+  }
+  // Presentation slides -> text kept for /api/start (the professor's questions can refer to the slides).
+  async function handleSlides(file) {
+    const st = $("slideName");
+    const show = (msg, bad) => { if (st) { st.textContent = msg; st.classList.toggle("err", !!bad); } };
+    if (!file) return;
+    if (!/\.(pptx|pdf)$/i.test(file.name)) return show(t.uploadHint, true);
+    if (file.size > 30 * 1024 * 1024) return show(t.errBig, true);
+    state.slides = null;
+    show(t.slidesReading, false);
+    let r = { text: "", pages: 0 };
+    try { r = await fileToText(file); } catch (e) { console.warn("slide text:", e); }
+    if (!r.text) return show(t.slidesFail, true);
+    state.slides = { name: file.name, pages: r.pages, text: r.text.slice(0, 6000) };
+    show(slidesNote(), false);
+  }
+  const slidesNote = () => (state.slides ? t.slidesRead.replace("{name}", state.slides.name).replace("{n}", state.slides.pages) : t.uploadHint);
 
   const uploadIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v4h16v-4"/></svg>';
   const fileIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
@@ -692,10 +793,8 @@
     const shown = I18N[lang].tracks[f.track][1];
     fd.append("job_label", f.job < shown.length ? shown[f.job] : "");   // position name in the practice language
     fd.append("lang", lang);                            // "zh" | "en": questions, follow-ups, and report language
-    fd.append("jd_text", f.jd);
+    fd.append("jd_text", f.jd);           // uploaded files are already turned into text in these boxes
     fd.append("resume_text", f.resume);
-    if (state.files.jd) fd.append("jd_file", state.files.jd);
-    if (state.files.resume) fd.append("resume_file", state.files.resume);
     return fd;
   }
   window.buildStartForm = buildStartForm;  // exposed for teammates to inspect in the browser console
@@ -782,7 +881,7 @@
               <div class="drop">
                 <label class="btn small" for="slideFile">${uploadIcon}${esc(t.upload)}</label>
                 <input type="file" id="slideFile" accept=".pptx,.pdf" hidden>
-                <span class="muted" id="slideName">${esc(t.uploadHint)}</span>
+                <span class="muted" id="slideName" role="status">${esc(slidesNote())}</span>
               </div>
               <div class="field"><span id="qcountLabel">${esc(t.qcount)}</span>${seg("qcount", [[2, 2], [3, 3], [4, 4]], f.qcount, "qcountLabel")}</div>
             `}
@@ -1312,7 +1411,15 @@
             : { status: "fail", reason: data.reason || "HTTP " + res.status };
         })
         .catch(() => { ses.report = { status: "fail", reason: "offline" }; })
-        .then(() => { if (route() === "report" && state.session === ses) render(); });
+        .then(() => {
+          // the AI service is often just busy (429): try once more by itself before asking the user
+          if (ses.report.status === "fail" && !ses.reportTries) {
+            ses.reportTries = 1;
+            ses.report = { status: "loading" };
+            setTimeout(() => { ses.report = null; if (route() === "report" && state.session === ses) render(); }, 8000);
+          }
+          if (route() === "report" && state.session === ses) render();
+        });
     }
     return ses.report;
   }
@@ -1338,7 +1445,7 @@
     // feedback, and a run too short to measure gets no charts, instead of sample numbers that look real.
     const empty = !isSample && !ai;
     const showCharts = isSample || !!real;
-    const qrows = aiOk ? aiRows(ai.data) : empty ? [] : t.qs;
+    const qrows = aiOk ? aiRows(ai.data) : isSample ? t.qs : [];
     if (state.sel >= qrows.length) state.sel = 0;
     const q = qrows[state.sel];
     const score = aiOk ? ai.data.total : 7.4;
@@ -1346,7 +1453,7 @@
     const scoreTxt = loading ? "…" : aiOk || isSample ? score : "—";
     const aiNote = !ai ? (empty ? `<p class="note">${esc(t.noAnswers)}</p>` : "")
       : ai.status === "loading" ? `<p class="note" role="status">${esc(t.aiLoading)}</p>`
-      : ai.status === "fail" ? `<p class="note" role="status">${esc(t.aiFail.replace("{r}", ai.reason))}</p>` : "";
+      : ai.status === "fail" ? `<p class="note" role="status">${esc(t.aiFail.replace("{r}", ai.reason))}</p><div><button type="button" class="btn primary small" data-action="aiRetry">${esc(t.aiRetry)}</button></div>` : "";
     RM = M; RCH = chartDefs(M); cur = -1;
     const rows = Array.from({ length: M.n }, (_, i) => `<tr><td>${fmt(i * M.stepSec)}</td><td>${esc(stageLabel(M, i))}</td><td>${cellText(RCH[0], i)}</td><td>${cellText(RCH[1], i)}</td></tr>`).join("");
     const used = [1, 2].filter((m) => M.modes.includes(m));
@@ -1437,7 +1544,7 @@
     const v = $("camVideo");
     if (v && state.camStream) v.srcObject = state.camStream;
     const f = $("slideFile");
-    if (f) f.addEventListener("change", () => { if (f.files[0]) $("slideName").textContent = f.files[0].name; });
+    if (f) f.addEventListener("change", () => { const file = f.files[0]; f.value = ""; handleSlides(file); });
     if (r === "report") drawReportCharts();
     if (r === "interview" || r === "present") { paintExprTile(); paintHr(); paintRest(); paintMusic(); }
     if (r === "interview" || r === "present") { paintTx(); paintSpeech(); ivShow(IVS.face); }
@@ -2101,6 +2208,7 @@
     fd.append("qcount", String(state.form.qcount || 3));
     fd.append("transcript", talk);
     if (PRES.group) fd.append("group", String(PRES.group));
+    if (state.slides) fd.append("slides", state.slides.text);
     let data = null;
     try { const res = await fetch("api/start", { method: "POST", body: fd }); if (res.ok) data = await res.json(); } catch (e) { /* sample below */ }
     if (route() !== "present") return;
@@ -2421,7 +2529,8 @@
       el.parentElement.querySelectorAll("[role=radio]").forEach((b) => b.setAttribute("aria-checked", b === el));
     }
     else if (a === "pick") { const inp = $(el.dataset.value + "File"); if (inp) inp.click(); }
-    else if (a === "unfile") { state.files[el.dataset.value] = null; refreshUpload(el.dataset.value); }
+    else if (a === "unfile") removeUpload(el.dataset.value);
+    else if (a === "aiRetry") { if (state.session) { state.session.report = null; state.session.reportTries = 0; } render(); }
   });
 
   // File chosen with the upload button
