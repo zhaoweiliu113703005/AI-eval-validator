@@ -1,66 +1,66 @@
 // =====================================================================================================
-// POST /api/report  (Cloudflare Workerin reitti, katso worker/index.js)
-// Omistaja: Nolan.
+// POST /api/report  (Route des Cloudflare Workers, siehe worker/index.js)
+// Verantwortlich: Nolan.
 //
-// Mitä tämä tiedosto tekee:
-//   Kun harjoitus (työhaastattelu tai esitelmä) on valmis, selain lähettää koko session tänne.
-//   Tämä koodi pyytää Agnes-tekoälymallilta (AI-kielimalli) pisteet ja palautteen jokaisesta kysymyksestä
-//   ja palauttaa ne selaimelle, joka näyttää ne raporttisivulla.
-//   Cloudflare Worker = pieni palvelinohjelma, joka ajetaan Cloudflaren verkossa. Se pitää AI-avaimen
-//   salassa: avain ei koskaan päädy selaimeen.
+// Was diese Datei macht:
+//   Wenn eine Übung (Vorstellungsgespräch oder Präsentation) fertig ist, schickt der Browser die ganze Sitzung hierher.
+//   Dieser Code bittet das KI-Modell Agnes (ein KI-Sprachmodell) um Punkte und Feedback zu jeder Frage
+//   und gibt sie an den Browser zurück, der sie auf der Berichtsseite anzeigt.
+//   Cloudflare Worker = ein kleines Serverprogramm, das im Netz von Cloudflare läuft. Er hält den KI-Schlüssel
+//   geheim: Der Schlüssel landet nie im Browser.
 //
-// Pääkulku (järjestyksessä):
-//   1. Luetaan pyynnön JSON ja siistitään vastaukset (pituusrajat).
-//   2. Jos AI-avainta ei ole, palautetaan valmis esimerkkiraportti (mock-tila).
-//   3. Ryhmitellään jokainen pääkysymys ja sen jatkokysymys yhdeksi kohdaksi (q3 + q3-f1).
-//   4. Kootaan selaimessa mitatut faktat (syke, jännittyneisyys %, musiikin sekunnit) lyhyiksi lauseiksi.
-//   5. Rakennetaan kehote (prompt = mallille annettava ohjeteksti): järjestelmäviesti + käyttäjäviesti.
-//   6. Kysytään mallilta; jos vastaus ei ole kelvollista JSONia, kysytään kerran uudestaan tiukemmin.
-//   7. Tarkistetaan ja siistitään mallin vastaus: pisteet välille 1–10, lainaus tarkistetaan
-//      litteraattia (puheesta tunnistettua tekstiä) vasten, kokonaispisteet lasketaan koodissa.
+// Hauptablauf (der Reihe nach):
+//   1. JSON der Anfrage lesen und die Antworten aufräumen (Längengrenzen).
+//   2. Gibt es keinen KI-Schlüssel, wird ein fertiger Beispielbericht zurückgegeben (Mock-Modus).
+//   3. Jede Hauptfrage und ihre Nachfrage zu einem Eintrag zusammenfassen (q3 + q3-f1).
+//   4. Die im Browser gemessenen Fakten (Puls, Anspannung in %, Sekunden Musik) in kurze Sätze fassen.
+//   5. Den Prompt bauen (Prompt = Anweisungstext für das Modell): Systemnachricht + Benutzernachricht.
+//   6. Das Modell fragen; ist die Antwort kein gültiges JSON, wird einmal strenger nachgefragt.
+//   7. Die Modellantwort prüfen und aufräumen: Punkte auf 1–10 begrenzen, das Zitat gegen das
+//      Transkript (den aus der Sprache erkannten Text) prüfen, die Gesamtpunktzahl im Code berechnen.
 //
-// Pyyntö (JSON):
+// Anfrage (JSON):
 //   { session_id, lang, track, job_label,
-//     answers: [{ question_id, question, transcript }],    // "q3" ja sen jatkokysymys "q3-f1" arvioidaan yhdessä
-//     metrics: { avg_hr, rest_hr, peak_hr, tense_pct, music_sec },   // valinnainen, mitattu selaimessa
-//     mode: "interview" | "present", course, talk }   // esitelmä: professori arvioi kysymys–vastaus-osuuden; talk = puheen alku
+//     answers: [{ question_id, question, transcript }],    // "q3" und seine Nachfrage "q3-f1" werden zusammen bewertet
+//     metrics: { avg_hr, rest_hr, peak_hr, tense_pct, music_sec },   // optional, im Browser gemessen
+//     mode: "interview" | "present", course, talk }   // Präsentation: ein Professor bewertet den Frage-Antwort-Teil; talk = Anfang des Vortrags
 //
-// Vastaus (JSON):
+// Antwort (JSON):
 //   { total, summary, questions: [{ question_id, stage, title, score, good, improve, quote, rewrite, tags }] }
-//   total = kysymysten pisteiden keskiarvo (lasketaan täällä koodissa, ei mallin toimesta).
-//   quote tarkistetaan litteraattia vasten: jos mallin lainaus ei oikeasti löydy sieltä, se jätetään tyhjäksi.
+//   total = Durchschnitt der Punkte aller Fragen (wird hier im Code berechnet, nicht vom Modell).
+//   quote wird gegen das Transkript geprüft: Steht das Zitat des Modells dort nicht wirklich, bleibt es leer.
 //
-// Mock-tila (AI-avainta ei vielä ole): palauttaa kiinteän esimerkin, jotta raporttisivun voi kytkeä ja testata.
+// Mock-Modus (noch kein KI-Schlüssel): gibt ein festes Beispiel zurück, damit man die Berichtsseite anschließen und testen kann.
 // =====================================================================================================
 
-// Apufunktiot tiedostosta agnes.js:
-//   chat        = yksi kutsu Agnes-malliin (yrittää uudelleen, jos palvelu on kiireinen), palauttaa vastaustekstin
-//   parseJson   = poimii JSON-olion mallin vastauksesta (sallii ympärillä olevan ylimääräisen tekstin)
-//   persona     = haastattelijan rooli alan mukaan (esim. sijoituspankin varatoimitusjohtaja tai yliopiston professori)
-//   errorReason = lyhyt virheen syy selaimelle, esim. "bad_json" tai "agnes_http_429_..."
-//   json        = tekee HTTP-vastauksen, jonka runko on JSONia
+// Hilfsfunktionen aus agnes.js:
+//   chat        = ein Aufruf an das Agnes-Modell (versucht es erneut, wenn der Dienst ausgelastet ist), gibt den Antworttext zurück
+//   parseJson   = holt das JSON-Objekt aus der Modellantwort (zusätzlicher Text drumherum ist erlaubt)
+//   persona     = Rolle des Interviewers je nach Branche (z. B. Vice President einer Investmentbank oder Universitätsprofessor)
+//   errorReason = kurzer Fehlergrund für den Browser, z. B. "bad_json" oder "agnes_http_429_..."
+//   json        = baut eine HTTP-Antwort, deren Inhalt JSON ist
 import { chat, parseJson, persona, errorReason, json } from "./agnes.js";
 
-// RULES = arviointiohjeet mallille, yksi versio kummallekin kielelle (zh = perinteinen kiina, en = englanti).
-// Tekstejä EI saa muuttaa koodissa; tässä niiden sisältö suomeksi:
-//   - score: 1–10 pistettä, yksi desimaali sallittu. Kriteerit: vastaus pysyy aiheessa, siinä on konkreettinen
-//     esimerkki, hakija kertoo omat tekonsa ja tuloksen (STAR = Situation, Task, Action, Result eli
-//     tilanne, tehtävä, toiminta, tulos), rakenne on selkeä.
-//   - title: kysymyksen aihe (kiinaksi enintään 10 merkkiä, englanniksi enintään 5 sanaa).
-//   - good: mikä meni hyvin, 1–2 lausetta, joissa viitataan oikeaan vastaukseen.
-//   - improve: yksi tärkein parannettava asia, 1–2 lausetta, perusteluineen.
-//   - quote: kopioi SANASTA SANAAN lyhyt pätkä hakijan vastauksesta, joka näyttää ongelman parhaiten
-//     (kiinaksi enintään 30 merkkiä, englanniksi enintään 20 sanaa); tyhjä merkkijono, jos sellaista ei ole.
-//     Ei saa muotoilla omin sanoin.
-//   - rewrite: parempi versio 2–3 lauseella. Jokainen fakta, luku tai nimi, jota hakija ei sanonut,
-//     kirjoitetaan paikkamerkkinä ([Fill in: kuvaus] / 〔請填入：說明〕). Faktoja ei saa keksiä.
-//   - tags: 2–3 lyhyttä tunnistetta, esim. "STAR: tulos puuttuu", "Selkeä rakenne".
-//   - summary: koko session yhteenveto 1–2 lauseella, ensin vahvuudet, sitten tärkein kehityskohde.
-//   - Jos kehon mittaustiedot annetaan, yhteenvedossa saa mainita ne, mutta vain annetuilla luvuilla.
-//   - JSON-merkkijonojen sisällä ei saa käyttää tavallisia lainausmerkkejä " (kiinaksi käytetään 「」,
-//     englanniksi yksinkertaisia lainausmerkkejä), koska ne rikkoisivat JSONin.
-//   - Lopuksi: tulosta vain yksi JSON-olio eikä mitään muuta, annetun mallin mukaisesti.
-// Huom: RULES on haastattelua varten. Esitelmätilassa käytetään alla olevaa PRESENT_RULES-versiota.
+// RULES = Bewertungsanweisungen für das Modell, eine Version pro Sprache (zh = traditionelles Chinesisch, en = Englisch).
+// Die Texte dürfen im Code NICHT geändert werden; hier ihr Inhalt auf Deutsch:
+//   - score: 1–10 Punkte, eine Nachkommastelle erlaubt. Kriterien: Die Antwort bleibt beim Thema, enthält ein konkretes
+//     Beispiel, die Person schildert ihr eigenes Handeln und das Ergebnis (STAR = Situation, Task, Action, Result, also
+//     Situation, Aufgabe, Handlung, Ergebnis), die Struktur ist klar.
+//   - title: Thema der Frage (auf Chinesisch höchstens 10 Zeichen, auf Englisch höchstens 5 Wörter).
+//   - good: was gut lief, 1–2 Sätze mit Bezug auf die tatsächliche Antwort.
+//   - improve: der wichtigste Verbesserungspunkt, 1–2 Sätze, mit Begründung.
+//   - quote: WORT FÜR WORT ein kurzes Stück aus der Antwort kopieren, das das Problem am besten zeigt
+//     (auf Chinesisch höchstens 30 Zeichen, auf Englisch höchstens 20 Wörter); leerer String, wenn es keines gibt.
+//     Nicht mit eigenen Worten umformulieren.
+//   - rewrite: eine bessere Version in 2–3 Sätzen. Jede Tatsache, Zahl oder jeder Name, den die Person nicht gesagt hat,
+//     wird als Platzhalter geschrieben ([Fill in: Beschreibung] / 〔請填入：說明〕). Keine Fakten erfinden.
+//   - tags: 2–3 kurze Schlagwörter, z. B. "STAR: Ergebnis fehlt", "Klare Struktur".
+//   - summary: Fazit der ganzen Sitzung in 1–2 Sätzen, zuerst die Stärken, dann der wichtigste Verbesserungspunkt.
+//   - Werden Körpermesswerte mitgegeben, darf das Fazit sie erwähnen, aber nur mit den gegebenen Zahlen.
+//   - In JSON-Strings keine normalen Anführungszeichen " verwenden (auf Chinesisch 「」,
+//     auf Englisch einfache Anführungszeichen), weil sie das JSON kaputt machen würden.
+//   - Zum Schluss: nur ein JSON-Objekt ausgeben und sonst nichts, nach der vorgegebenen Vorlage.
+// Hinweis: RULES ist für das Vorstellungsgespräch. Im Präsentationsmodus wird unten die Version PRESENT_RULES benutzt.
 const RULES = {
   zh: `你要替這場模擬面試寫回饋報告。每一題都要評分並給具體建議。
 規則：
@@ -92,10 +92,10 @@ Output only one JSON object and nothing else:
 {"summary": "...", "questions": [{"question_id": "q1", "title": "...", "score": 7.5, "good": "...", "improve": "...", "quote": "...", "rewrite": "...", "tags": ["..."]}]}`,
 };
 
-// PRESENT_RULES = samat ohjeet esitelmän kysymys–vastaus-osuutta varten. Erot RULES-versioon:
-//   - arvioidaan opiskelijan vastauksia professorin kysymyksiin, ei työhaastattelua;
-//   - kriteerit: selkeä, asiassa pysyvä, perusteltu (data, menetelmä tai esimerkki), selkeä rakenne – ei STARia;
-//   - "hakija" on tässä "opiskelija", ja esimerkkitunnisteet ovat esim. "Perustelut puuttuvat", "Asiassa pysyvä".
+// PRESENT_RULES = dieselben Anweisungen für den Frage-Antwort-Teil nach einer Präsentation. Unterschiede zu RULES:
+//   - bewertet werden die Antworten der Studierenden auf Fragen des Professors, kein Vorstellungsgespräch;
+//   - Kriterien: klar, beim Thema, begründet (Daten, Methode oder Beispiel), klare Struktur – kein STAR;
+//   - statt "Bewerber/in" heißt es hier "Student/in", und die Beispiel-Tags sind z. B. "Keine Belege", "Beim Thema".
 const PRESENT_RULES = {
   zh: `你要替這場課堂報告的問答時間寫回饋報告。每一題都要評分並給具體建議。
 規則：
@@ -127,34 +127,34 @@ Output only one JSON object and nothing else:
 {"summary": "...", "questions": [{"question_id": "q1", "title": "...", "score": 7.5, "good": "...", "improve": "...", "quote": "...", "rewrite": "...", "tags": ["..."]}]}`,
 };
 
-// onRequestPost: käsittelee POST-pyynnön osoitteeseen /api/report.
-// Syöte: request = selaimen HTTP-pyyntö, env = Workerin ympäristö (salaisuudet, esim. env.AI_API_KEY).
-// Tuloste: HTTP-vastaus, jossa on JSON (raportti tai virhe).
+// onRequestPost: verarbeitet eine POST-Anfrage an /api/report.
+// Eingabe: request = HTTP-Anfrage des Browsers, env = Umgebung des Workers (Geheimnisse, z. B. env.AI_API_KEY).
+// Ausgabe: HTTP-Antwort mit JSON (Bericht oder Fehler).
 export async function onRequestPost({ request, env }) {
-  // Luetaan pyynnön runko JSONina. Jos se ei ole JSONia, vastataan 400 (virheellinen pyyntö).
+  // Anfrageinhalt als JSON lesen. Ist es kein JSON, antworten wir mit 400 (ungültige Anfrage).
   let body;
   try {
     body = await request.json();
   } catch {
     return json({ error: "Expected JSON" }, 400);
   }
-  // Kieli: vain "en" tai "zh". Kaikki muu (myös puuttuva) tulkitaan kiinaksi, joka on sivuston oletus.
+  // Sprache: nur "en" oder "zh". Alles andere (auch ein fehlender Wert) gilt als Chinesisch, die Standardsprache der Seite.
   const lang = body.lang === "en" ? "en" : "zh";
-  // en = lyhyt tosi/epätosi-arvo, jota käytetään alla monessa kohdassa kielen valintaan.
+  // en = kurzer Wahr/Falsch-Wert, mit dem unten an vielen Stellen die Sprache gewählt wird.
   const en = lang === "en";
-  // Siistitään vastaukset: enintään 20 kappaletta, kaikki kentät merkkijonoiksi ja pituusrajat
-  // (kysymys 500 merkkiä, litteraatti 4000 merkkiä). Näin liian iso tai outo syöte ei kaada mitään
-  // eikä kasvata mallin kustannuksia. "a &&" suojaa tilanteelta, jossa listassa on null-arvo.
+  // Antworten aufräumen: höchstens 20 Stück, alle Felder als Strings, dazu Längengrenzen
+  // (Frage 500 Zeichen, Transkript 4000 Zeichen). So bringt eine zu große oder seltsame Eingabe nichts zum Absturz
+  // und treibt die Kosten für das Modell nicht hoch. "a &&" schützt vor dem Fall, dass die Liste einen null-Wert enthält.
   const answers = (Array.isArray(body.answers) ? body.answers : []).slice(0, 20).map((a) => ({
     id: String((a && a.question_id) || ""),
     question: String((a && a.question) || "").slice(0, 500),
     transcript: String((a && a.transcript) || "").slice(0, 4000),
   }));
 
-  // Mock-tila: AI-avainta (Cloudflare-salaisuus AI_API_KEY) ei ole asetettu.
-  // Palautetaan kiinteä esimerkkiraportti, jotta raporttisivua voi kehittää ilman mallia.
-  // mock: true kertoo selaimelle, että tulos on esimerkki. Pisteet vaihtelevat vähän (7, 7.4, 7.8, ...),
-  // ja lainaukseksi laitetaan koko litteraatti. Tekstit ovat valmiita esimerkkilauseita kahdella kielellä.
+  // Mock-Modus: Der KI-Schlüssel (Cloudflare-Secret AI_API_KEY) ist nicht gesetzt.
+  // Wir geben einen festen Beispielbericht zurück, damit man die Berichtsseite auch ohne Modell entwickeln kann.
+  // mock: true sagt dem Browser, dass das Ergebnis ein Beispiel ist. Die Punkte schwanken leicht (7, 7.4, 7.8, ...),
+  // und als Zitat wird das ganze Transkript genommen. Die Texte sind fertige Beispielsätze in zwei Sprachen.
   if (!env.AI_API_KEY) {
     return json({
       mock: true,
@@ -173,33 +173,33 @@ export async function onRequestPost({ request, env }) {
     });
   }
 
-  // Ryhmitellään jokainen pääkysymys ja sen jatkokysymys: q3 + q3-f1 -> yksi kohta.
-  // Map = avain–arvo-taulukko, joka muistaa lisäysjärjestyksen. Avain on pääkysymyksen tunnus (esim. "q3"),
-  // arvo on { id, parts }, jossa parts = kaikki tähän kysymykseen kuuluvat vastaukset järjestyksessä.
+  // Jede Hauptfrage mit ihrer Nachfrage gruppieren: q3 + q3-f1 -> ein Eintrag.
+  // Map = Schlüssel-Wert-Tabelle, die sich die Reihenfolge des Einfügens merkt. Schlüssel = Kennung der Hauptfrage (z. B. "q3"),
+  // Wert = { id, parts }, wobei parts = alle Antworten zu dieser Frage in ihrer Reihenfolge.
   const groups = new Map();
   for (const a of answers) {
-    // Säännöllinen lauseke (regex) /^q\d+/ poimii tunnuksen alusta "q" + numerot, esim. "q3-f1" -> "q3".
-    // Jos tunnus on muuta muotoa, käytetään sitä sellaisenaan; jos se puuttuu kokonaan, keksitään
-    // seuraava vapaa tunnus (q1, q2, ...).
+    // Der reguläre Ausdruck (Regex) /^q\d+/ nimmt vom Anfang der Kennung "q" + Ziffern, z. B. "q3-f1" -> "q3".
+    // Hat die Kennung ein anderes Format, wird sie unverändert benutzt; fehlt sie ganz, wird
+    // die nächste freie Kennung erzeugt (q1, q2, ...).
     const base = (a.id.match(/^q\d+/) || [a.id || `q${groups.size + 1}`])[0];
     if (!groups.has(base)) groups.set(base, { id: base, parts: [] });
     groups.get(base).parts.push(a);
   }
-  // Pidetään vain ryhmät, joissa ainakin yksi vastaus sisältää tekstiä (tyhjiä ei kannata arvioida).
+  // Nur Gruppen behalten, in denen mindestens eine Antwort Text enthält (leere zu bewerten lohnt sich nicht).
   const items = [...groups.values()].filter((g) => g.parts.some((x) => x.transcript.trim()));
-  // Jos mitään arvioitavaa ei ole, vastataan 400 eikä kutsuta mallia turhaan.
+  // Gibt es nichts zu bewerten, antworten wir mit 400 und rufen das Modell nicht unnötig auf.
   if (!items.length) return json({ error: "No answers to grade" }, 400);
 
-  // Selaimessa mitatut luvut (valinnaisia). m = metrics-olio tai tyhjä olio, jos sitä ei lähetetty.
+  // Im Browser gemessene Zahlen (optional). m = metrics-Objekt oder ein leeres Objekt, wenn keines geschickt wurde.
   const m = body.metrics || {};
-  // num(): muuttaa arvon kokonaisluvuksi (pyöristys), tai palauttaa null, jos arvo puuttuu tai ei ole luku.
-  // null ja "" tarkistetaan erikseen, koska Number(null) ja Number("") olisivat 0 eivätkä "ei arvoa".
+  // num(): macht aus dem Wert eine ganze Zahl (gerundet) oder gibt null zurück, wenn er fehlt oder keine Zahl ist.
+  // null und "" werden extra geprüft, weil Number(null) und Number("") 0 ergäben statt "kein Wert".
   const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.round(Number(v)) : null);
-  // facts = lista lyhyitä lauseita mallille, vain niistä luvuista jotka oikeasti on mitattu:
-  //   keskisyke, leposyke, huippusyke (bpm = lyöntiä minuutissa), kuinka monta % ajasta ilme näytti
-  //   jännittyneeltä, ja kuinka monta sekuntia sykkeen mukaan säätyvää taustamusiikkia soi.
-  // Jokainen rivi on joko lause tai false; lopun filter(Boolean) poistaa false-arvot listasta.
-  // Musiikki otetaan mukaan vain, jos sekunteja on enemmän kuin 0.
+  // facts = Liste kurzer Sätze für das Modell, nur zu den Zahlen, die wirklich gemessen wurden:
+  //   durchschnittlicher Puls, Ruhepuls, Höchstpuls (bpm = Schläge pro Minute), wie viel % der Zeit das Gesicht
+  //   angespannt wirkte, und wie viele Sekunden die pulsgesteuerte Hintergrundmusik lief.
+  // Jede Zeile ist entweder ein Satz oder false; das filter(Boolean) am Ende wirft die false-Werte aus der Liste.
+  // Die Musik kommt nur dazu, wenn es mehr als 0 Sekunden waren.
   const facts = [
     num(m.avg_hr) !== null && (en ? `average heart rate ${num(m.avg_hr)} bpm` : `平均心率 ${num(m.avg_hr)} bpm`),
     num(m.rest_hr) !== null && (en ? `resting heart rate ${num(m.rest_hr)} bpm` : `平靜心率 ${num(m.rest_hr)} bpm`),
@@ -208,111 +208,111 @@ export async function onRequestPost({ request, env }) {
     num(m.music_sec) > 0 && (en ? `heart-rate music played in the background for ${num(m.music_sec)} s` : `背景播放依心率調整的音樂 ${num(m.music_sec)} 秒`),
   ].filter(Boolean);
 
-  // Esitelmätila: professori arvioi kysymys–vastaus-osuuden vastaukset; puheen alku annetaan taustatiedoksi.
+  // Präsentationsmodus: Ein Professor bewertet die Antworten im Frage-Antwort-Teil; der Anfang des Vortrags dient als Hintergrund.
   const present = body.mode === "present";
-  // Haastattelijan rooli: esitelmässä aina professori, haastattelussa valitun alan (track) mukainen
-  // haastattelija. Tuntematon ala -> agnes.js käyttää oletuksena Finance-roolia.
+  // Rolle des Interviewers: bei einer Präsentation immer ein Professor, im Vorstellungsgespräch ein Interviewer passend
+  // zur gewählten Branche (track). Unbekannte Branche -> agnes.js nimmt standardmäßig die Finance-Rolle.
   const p = persona(present ? "professor" : String(body.track || ""), lang);
-  // Haettava työpaikka, kurssin nimi ja puheen alku; pituusrajat pitävät kehotteen kohtuullisena.
+  // Angestrebte Stelle, Kursname und Anfang des Vortrags; die Längengrenzen halten den Prompt in vernünftiger Größe.
   const job = String(body.job_label || "").slice(0, 80);
   const course = String(body.course || "").slice(0, 80);
   const talk = String(body.talk || "").slice(0, 3000);
-  // system = järjestelmäviesti (system prompt): kertoo mallille, kuka se on ja miten arvioidaan.
-  // Se on rooli-lause + ohjeet (esitelmä: PRESENT_RULES, haastattelu: RULES). Tekstit suomeksi:
-  //   Esitelmä: "Olet [rooli], joka juuri kuuli opiskelijan esitelmän (aiheesta "[kurssi]") ja esitti
-  //     sen jälkeen kysymyksiä. Arvioi jokainen vastaus kysymyksiisi (selkeä, asiassa pysyvä, perusteltu
-  //     todisteilla) haastattelun STAR-mallin sijaan."
-  //   Haastattelu: "Olet [rooli], joka juuri haastatteli yliopisto-opiskelijaa (tehtävään "[työ]")."
-  // Kurssin tai työn nimi lisätään vain, jos se on annettu (muuten kohta jää pois).
+  // system = Systemnachricht (System-Prompt): sagt dem Modell, wer es ist und wie bewertet wird.
+  // Sie besteht aus Rollensatz + Anweisungen (Präsentation: PRESENT_RULES, Gespräch: RULES). Die Texte auf Deutsch:
+  //   Präsentation: "Du bist [Rolle], hast gerade die Präsentation einer/eines Studierenden (zum Thema "[Kurs]") gehört
+  //     und danach Fragen gestellt. Bewerte jede Antwort auf deine Fragen (klar, beim Thema, mit Belegen begründet)
+  //     statt nach dem STAR-Schema des Vorstellungsgesprächs."
+  //   Gespräch: "Du bist [Rolle] und hast gerade eine/n Studierende/n interviewt (für die Stelle "[Job]")."
+  // Kurs- oder Stellenname wird nur eingefügt, wenn er angegeben ist (sonst fällt der Teil weg).
   const system = present
     ? (en ? `You are a ${p.role} who just heard a student's presentation${course ? ` on "${course}"` : ""} and asked questions afterwards. Grade each answer to your questions (clear, on point, supported by evidence) instead of interview STAR.\n`
           : `你是一位${p.role}，剛聽完一位學生${course ? `關於「${course}」的` : ""}課堂報告，並在報告後提問。請評每一題的回答（是否清楚、切題、有根據），不用面試的 STAR 標準。\n`) + PRESENT_RULES[lang]
     : (en ? `You are a ${p.role} who just interviewed a university student${job ? ` for "${job}"` : ""}.\n`
           : `你是一位${p.role}，剛面試完一位${job ? `應徵「${job}」的` : ""}大學生。\n`) + RULES[lang];
-  // context = esitelmätilassa puheen alku käyttäjäviestin alkuun, otsikolla "Esitelmän alku
-  // (puheentunnistus, voi sisältää virheitä)". Haastattelussa tai ilman puhetta se on tyhjä.
+  // context = im Präsentationsmodus der Anfang des Vortrags vorne in der Benutzernachricht, mit der Überschrift "Anfang der
+  // Präsentation (Spracherkennung, kann Fehler enthalten)". Im Gespräch oder ohne Vortrag ist es leer.
   const context = present && talk
     ? (en ? `Beginning of the presentation (speech-to-text, may contain errors):\n${talk}\n\n` : `報告內容開頭（語音辨識，可能有錯字）：\n${talk}\n\n`)
     : "";
-  // user = käyttäjäviesti eli varsinainen aineisto, jonka malli arvioi. Se koostuu osista:
-  //   1. context (puheen alku, vain esitelmässä)
-  //   2. jokainen kysymys ja vastaus muodossa "[q3] Kysymys: ...\nVastaus: ...". Jos tunnus päättyy
-  //      "-f" + numero (regex /-f\d+$/), otsikko on "Jatkokysymys" (Follow-up / 追問) eikä "Kysymys".
-  //      Tyhjä vastaus näkyy muodossa "(ei vastausta)". Saman ryhmän osat erotetaan rivinvaihdolla,
-  //      eri ryhmät tyhjällä rivillä.
-  //   3. mitatut faktat otsikolla "Kehon mittaustiedot (selaimesta)", jos niitä on
-  //   4. lopuksi lista arvioitavista tunnuksista: "Arvioi nämä kysymystunnukset: q1, q2, ..."
-  //      (näin malli palauttaa samat tunnukset, joilla tulokset yhdistetään alla).
+  // user = Benutzernachricht, also das eigentliche Material, das das Modell bewertet. Sie besteht aus diesen Teilen:
+  //   1. context (Anfang des Vortrags, nur bei der Präsentation)
+  //   2. jede Frage mit Antwort im Format "[q3] Frage: ...\nAntwort: ...". Endet die Kennung auf
+  //      "-f" + Ziffern (Regex /-f\d+$/), lautet die Überschrift "Nachfrage" (Follow-up / 追問) statt "Frage".
+  //      Eine leere Antwort erscheint als "(keine Antwort)". Teile derselben Gruppe trennt ein Zeilenumbruch,
+  //      verschiedene Gruppen eine Leerzeile.
+  //   3. die gemessenen Fakten unter der Überschrift "Körpermesswerte (aus dem Browser)", falls vorhanden
+  //   4. zum Schluss die Liste der zu bewertenden Kennungen: "Bewerte diese Frage-Kennungen: q1, q2, ..."
+  //      (so gibt das Modell dieselben Kennungen zurück, mit denen die Ergebnisse unten zusammengeführt werden).
   const user = context + items.map((g) => g.parts.map((x) => (en
     ? `[${x.id}] ${/-f\d+$/.test(x.id) ? "Follow-up" : "Question"}: ${x.question}\nAnswer: ${x.transcript || "(no answer)"}`
     : `[${x.id}] ${/-f\d+$/.test(x.id) ? "追問" : "題目"}：${x.question}\n回答：${x.transcript || "（沒有回答）"}`)).join("\n")).join("\n\n")
     + (facts.length ? (en ? `\n\nBody measurements (from the browser): ${facts.join(", ")}` : `\n\n生理資料（瀏覽器量測）：${facts.join("、")}`) : "")
     + (en ? `\n\nGrade these question ids: ${items.map((g) => g.id).join(", ")}` : `\n\n請評這些題號：${items.map((g) => g.id).join("、")}`);
 
-  // Pitkä vastaus ei joskus ole kelvollista JSONia: silloin kysytään kerran uudestaan, tiukemmin.
-  // again = lisäteksti toiseen yritykseen: "Edellinen vastauksesi ei ollut kelvollista JSONia. Tulosta
-  // vain JSON-olio, ilman tavallisia lainausmerkkejä merkkijonojen sisällä."
+  // Eine lange Antwort ist manchmal kein gültiges JSON: Dann wird einmal strenger nachgefragt.
+  // again = Zusatztext für den zweiten Versuch: "Deine letzte Antwort war kein gültiges JSON. Gib nur
+  // das JSON-Objekt aus, ohne normale Anführungszeichen innerhalb von Strings."
   const again = en ? "\n\nYour last reply was not valid JSON. Output only the JSON object, with no double quotes inside strings."
                    : "\n\n上一次的輸出不是有效的 JSON。請只輸出 JSON 物件，字串裡不要有半形雙引號。";
-  // out = mallin vastaus JSON-oliona (null, kunnes onnistuu); why = virheen lyhyt syy, jos epäonnistuu.
+  // out = Antwort des Modells als JSON-Objekt (null, bis es klappt); why = kurzer Fehlergrund, falls es scheitert.
   let out = null, why = "";
-  // Enintään 2 yritystä; silmukka loppuu heti, kun out on saatu.
+  // Höchstens 2 Versuche; die Schleife endet sofort, sobald out da ist.
   for (let attempt = 0; attempt < 2 && !out; attempt++) {
     try {
-      // Kutsutaan mallia. Toisella yrityksellä (attempt = 1) käyttäjäviestin perään lisätään "again".
-      // maxTokens = vastauksen enimmäispituus (token = tekstin pala, noin sana tai merkki):
-      //   400 + 450 jokaista kysymystä kohti, mutta enintään 3000. timeoutMs = odotetaan enintään 90 s.
-      // parseJson heittää virheen (SyntaxError), jos vastauksesta ei saa JSONia.
+      // Modell aufrufen. Beim zweiten Versuch (attempt = 1) wird "again" an die Benutzernachricht angehängt.
+      // maxTokens = Höchstlänge der Antwort (Token = ein Stück Text, etwa ein Wort oder Zeichen):
+      //   400 + 450 pro Frage, aber höchstens 3000. timeoutMs = höchstens 90 s warten.
+      // parseJson wirft einen Fehler (SyntaxError), wenn sich aus der Antwort kein JSON holen lässt.
       out = parseJson(await chat(env, system, attempt ? user + again : user, { maxTokens: Math.min(3000, 400 + 450 * items.length), timeoutMs: 90000 }));
     } catch (e) {
-      // Virhe kirjataan Workerin lokiin (näkyy Cloudflaren hallintapaneelissa).
+      // Der Fehler wird ins Log des Workers geschrieben (sichtbar im Cloudflare-Dashboard).
       console.error("report:", e.message);
-      // Lyhyt syy selaimelle (ei koskaan avainta eikä mallin tekstiä).
+      // Kurzer Grund für den Browser (nie der Schlüssel und nie der Text des Modells).
       why = errorReason(e);
-      if (why !== "bad_json") break;   // vain rikkinäinen JSON-vastaus kannattaa kysyä uudestaan (chat() yritti jo uudelleen, kun palvelu oli kiireinen)
+      if (why !== "bad_json") break;   // nur eine kaputte JSON-Antwort lohnt eine neue Anfrage (chat() hat es schon erneut versucht, als der Dienst ausgelastet war)
     }
   }
-  // Molemmat yritykset epäonnistuivat: 502 = taustapalvelu (Agnes) ei antanut käyttökelpoista vastausta.
+  // Beide Versuche gescheitert: 502 = der dahinterliegende Dienst (Agnes) hat keine brauchbare Antwort geliefert.
   if (!out) return json({ error: "AI feedback is not available right now", reason: why }, 502);
 
-  // Mallin palauttamat kysymykset hakutaulukkoon tunnuksen mukaan (esim. "q3" -> sen arvio).
-  // Jos out.questions ei ole lista, käytetään tyhjää listaa, jotta koodi ei kaadu.
+  // Die vom Modell zurückgegebenen Fragen in eine Nachschlagetabelle nach Kennung (z. B. "q3" -> ihre Bewertung).
+  // Ist out.questions keine Liste, wird eine leere Liste genommen, damit der Code nicht abstürzt.
   const byId = new Map((Array.isArray(out.questions) ? out.questions : []).map((q) => [String(q && q.question_id), q]));
-  // str(): turvallinen merkkijono: tyhjä, jos arvo puuttuu; välilyönnit reunoilta pois; enintään max merkkiä.
+  // str(): sicherer String: leer, wenn der Wert fehlt; Leerzeichen an den Rändern weg; höchstens max Zeichen.
   const str = (v, max) => String(v || "").trim().slice(0, max);
-  // Rakennetaan lopullinen arvio jokaiselle kohdalle samassa järjestyksessä kuin items.
+  // Die endgültige Bewertung für jeden Eintrag bauen, in derselben Reihenfolge wie items.
   const questions = items.map((g, i) => {
-    // Etsitään mallin arvio ensin tunnuksella; jos sitä ei löydy, otetaan arvio samasta kohdasta listaa
-    // (malli on ehkä kirjoittanut tunnuksen väärin); jos sitäkään ei ole, käytetään tyhjää oliota.
+    // Die Bewertung des Modells zuerst über die Kennung suchen; wenn nicht gefunden, die an derselben Listenposition nehmen
+    // (vielleicht hat das Modell die Kennung falsch geschrieben); fehlt auch die, ein leeres Objekt.
     const q = byId.get(g.id) || (Array.isArray(out.questions) ? out.questions[i] : null) || {};
-    // Pisteet: luvuksi (puuttuva tai virheellinen -> 5), rajataan välille 1–10 ja pyöristetään yhteen desimaaliin.
+    // Punkte: als Zahl (fehlend oder ungültig -> 5), auf 1–10 begrenzen und auf eine Nachkommastelle runden.
     const score = Math.round(Math.min(10, Math.max(1, Number(q.score) || 5)) * 10) / 10;
-    // said = kaikki mitä hakija sanoi tässä kohdassa (pääkysymys + jatkokysymys yhteen tekstiin).
+    // said = alles, was die Person bei diesem Eintrag gesagt hat (Hauptfrage + Nachfrage als ein Text).
     const said = g.parts.map((x) => x.transcript).join(" ");
-    // Mallin ehdottama lainaus, enintään 120 merkkiä.
+    // Das vom Modell vorgeschlagene Zitat, höchstens 120 Zeichen.
     const quote = str(q.quote, 120);
     return {
       question_id: g.id,
-      // stage = kysymyksen järjestysnumero: "q3" -> 3. Jos tunnuksesta ei saa numeroa, käytetään sijaintia listassa.
+      // stage = Nummer der Frage: "q3" -> 3. Lässt sich aus der Kennung keine Zahl holen, wird die Position in der Liste genommen.
       stage: Number(g.id.slice(1)) || i + 1,
-      // followed_up = tosi, jos tähän kysymykseen esitettiin myös jatkokysymys.
+      // followed_up = wahr, wenn zu dieser Frage auch eine Nachfrage gestellt wurde.
       followed_up: g.parts.length > 1,
-      // Tekstikentät pituusrajoineen, jotta liian pitkä mallin vastaus ei riko raporttisivua.
+      // Textfelder mit Längengrenzen, damit eine zu lange Modellantwort die Berichtsseite nicht kaputt macht.
       title: str(q.title, 40),
       score,
       good: str(q.good, 400),
       improve: str(q.improve, 400),
-      // Lainaus näytetään vain, jos se löytyy sellaisenaan hakijan sanomasta tekstistä.
-      quote: quote && said.includes(quote) ? quote : "",   // älä koskaan näytä sanoja, joita hakija ei sanonut
+      // Das Zitat wird nur angezeigt, wenn es genau so im Gesagten der Person vorkommt.
+      quote: quote && said.includes(quote) ? quote : "",   // niemals Worte anzeigen, die die Person nicht gesagt hat
       rewrite: str(q.rewrite, 600),
-      // Tunnisteet: vain lista kelpaa; kukin enintään 20 merkkiä, tyhjät pois, enintään 3 kappaletta.
+      // Tags: nur eine Liste zählt; jeder höchstens 20 Zeichen, leere weg, höchstens 3 Stück.
       tags: (Array.isArray(q.tags) ? q.tags : []).map((t) => str(t, 20)).filter(Boolean).slice(0, 3),
     };
   });
-  // Kokonaispisteet = kysymysten pisteiden keskiarvo yhden desimaalin tarkkuudella.
-  // Lasketaan koodissa eikä kysytä mallilta, jotta luku on aina oikein ja vastaa näytettyjä pisteitä.
-  // (questions ei voi olla tyhjä, koska tyhjä items palautettiin jo aiemmin virheenä.)
+  // Gesamtpunktzahl = Durchschnitt der Punkte aller Fragen, auf eine Nachkommastelle.
+  // Wird im Code berechnet und nicht vom Modell erfragt, damit die Zahl immer stimmt und zu den angezeigten Punkten passt.
+  // (questions kann nicht leer sein, weil leere items schon vorher als Fehler zurückgegeben wurden.)
   const total = Math.round((questions.reduce((s, q) => s + q.score, 0) / questions.length) * 10) / 10;
-  // Palautetaan valmis raportti selaimelle; yhteenveto (summary) tulee mallilta, enintään 400 merkkiä.
+  // Fertigen Bericht an den Browser zurückgeben; das Fazit (summary) kommt vom Modell, höchstens 400 Zeichen.
   return json({ total, summary: str(out.summary, 400), questions });
 }
