@@ -752,3 +752,9 @@ body.on-intro .seg button.on { background: var(--sand); color: var(--midnight); 
 .setup-grid > .setup-side { align-self: start; position: sticky; top: 20px; }
 .setup-side .ready, .setup-side .start-btn { margin-top: 0; }
 @media (max-width: 900px) { .setup-grid > .setup-side { position: static; } }
+/* preparation page: waiting on a chair outside the interview room (img/waiting-room.jpg), washed out so text stays readable */
+body.on-prep {
+  background:
+    linear-gradient(color-mix(in srgb, var(--bg) 64%, transparent), color-mix(in srgb, var(--bg) 86%, transparent)),
+    url("img/waiting-room.jpg") center / cover no-repeat fixed;
+}

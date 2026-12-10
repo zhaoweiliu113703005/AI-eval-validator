@@ -107,9 +107,13 @@ export async function onRequestPost({ request, env }) {
   const question = String(get("question") || "").trim().slice(0, 500);
   const followUp = String(get("follow_up") || "").trim().slice(0, 500);
   const p = persona(String(get("track") || ""), lang);
+  // the name the candidate gave in the warm-up ("what should I call you?"); letters only, short
+  const name = String(get("name") || "").replace(/[^\p{L}\s'-]/gu, "").trim().slice(0, 20);
   const system = (lang === "en"
     ? `You are a ${p.role} running a mock interview, professional and friendly. Your style: ${p.style}\n`
-    : `你是一位${p.role}，正在進行模擬面試，態度專業、友善。說話風格：${p.style}\n`) + RULES[lang];
+      + (name ? `The candidate asked to be called ${name}; you may use the name now and then in your reply, not every time.\n` : "")
+    : `你是一位${p.role}，正在進行模擬面試，態度專業、友善。說話風格：${p.style}\n`
+      + (name ? `求職者請你稱呼他「${name}」，回覆時偶爾可以用這個稱呼，不必每次都用。\n` : "")) + RULES[lang];
   const user = lang === "en"
     ? `Current question: ${question || "(unknown)"}\n` + (isFollowUp && followUp ? `Your follow-up just now: ${followUp}\n` : "")
       + `Candidate's answer: ${transcript}\nFollow-ups used: ${used} / ${MAX_FOLLOW_UPS}` + (capped ? " (follow-up limit reached; decision must be next)" : "")

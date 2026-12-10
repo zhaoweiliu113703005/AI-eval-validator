@@ -143,12 +143,16 @@ async function presentQuestions(form, env, lang) {
   const n = Math.max(1, Math.min(5, Number(form.get("qcount") || 3) || 3));
   const talk = String(form.get("transcript") || "").trim().slice(0, 8000);
   const course = String(form.get("course") || "").trim().slice(0, 120);
+  const group = Math.floor(Number(form.get("group")));   // group number from the warm-up ("which group are you?")
+  const groupLine = group > 0 && group < 100
+    ? (lang === "en" ? `The students are group ${group}; you may start a question with "Group ${group}," now and then.\n`
+                     : `報告的是第 ${group} 組，提問時偶爾可以用「第 ${group} 組」稱呼他們。\n`) : "";
   const sample = (extra) => json({ mock: true, session_id: crypto.randomUUID(), lang, ...extra,
     questions: PRESENT_MOCK[lang].concat(PRESENT_MOCK[lang]).slice(0, n).map((text, i) => ({ id: `q${i + 1}`, stage: i + 1, text })) });
   if (!env.AI_API_KEY || !talk) return sample({});
   const p = persona("professor", lang);
   const system = (lang === "en" ? `You are a ${p.role}. Your style: ${p.style}\n` : `你是一位${p.role}。說話風格：${p.style}\n`)
-    + PRESENT_RULES[lang].replace("{n}", n);
+    + groupLine + PRESENT_RULES[lang].replace("{n}", n);
   const user = (lang === "en" ? `Course / topic: ${course || "(not given)"}\n\nTranscript:\n` : `課程與報告主題：${course || "（沒有提供）"}\n\n逐字稿：\n`) + talk;
   try {
     const out = parseJson(await chat(env, system, user, { maxTokens: 600 }));

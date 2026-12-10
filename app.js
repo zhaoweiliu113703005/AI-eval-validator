@@ -66,6 +66,8 @@
       musicFail: "音樂無法播放，請再試一次。",
       restTitle: "等候室", restBody: "面試官馬上就來。請自然坐好、看著鏡頭、頭部不要動，正在量你平靜時的心率。",
       restLeft: "還剩 {n} 秒", restMore: "訊號還不夠，再量一下（最多 60 秒）", restFace: "找不到臉，請面向鏡頭", restSkip: "跳過，直接開始",
+      warmTag: "暖身", warmAskI: "你好，我是今天的面試官。開始之前，先請問怎麼稱呼你？", warmReplyI: "好的，{name}你好，很高興認識你。我們開始吧。",
+      warmReplyNoName: "好的，很高興認識你。我們開始吧。", warmAskP: "好，請問你們是第幾組？", warmReplyP: "好，第 {n} 組，請開始報告。", warmReplyPNo: "好，請開始報告。",
       prepTitle: "題目準備中", prepSub: "AI 正在依你的職缺和履歷出題；同時量 30 秒平靜心率，作為之後判斷緊張的基準。兩件都完成就會自動開始面試。",
       prepQ: "AI 出題", prepQWait: "出題中…", prepQDone: "已出好 {n} 題", prepQSample: "AI 暫時無法出題，先用 {n} 題範例題目",
       prepHr: "平靜心率（約 30 秒）", prepCam: "開啟鏡頭中…", prepHrDone: "完成・{b} bpm", prepHrNone: "沒有量到，面試中仍會即時顯示心率",
@@ -208,6 +210,8 @@
       musicFail: "The music couldn’t start. Please try again.",
       restTitle: "Waiting room", restBody: "Your interviewer will be right with you. Sit naturally, look at the camera, and keep your head still while we measure your resting heart rate.",
       restLeft: "{n} s left", restMore: "Signal still weak, measuring a bit longer (up to 60 s)", restFace: "No face found. Face the camera.", restSkip: "Skip and start",
+      warmTag: "Warm-up", warmAskI: "Hello, I'm your interviewer today. Before we start, what should I call you?", warmReplyI: "Nice to meet you, {name}. Let's begin.",
+      warmReplyNoName: "Nice to meet you. Let's begin.", warmAskP: "All right, which group are you?", warmReplyP: "All right, group {n}, please begin.", warmReplyPNo: "All right, please begin.",
       prepTitle: "Preparing your questions", prepSub: "The AI is writing questions from your job and resume. Meanwhile we measure about 30 s of resting heart rate as your calm baseline. The interview starts by itself when both are done.",
       prepQ: "AI questions", prepQWait: "Writing…", prepQDone: "{n} questions ready", prepQSample: "The AI is unavailable right now; using {n} sample questions",
       prepHr: "Resting heart rate (about 30 s)", prepCam: "Turning on the camera…", prepHrDone: "Done · {b} bpm", prepHrNone: "Not measured; heart rate still shows live during the interview",
@@ -418,6 +422,7 @@
   // so the page always works.
   function currentQuestion() {
     const ses = state.session;
+    if (ses && ses.warm === "ask") return { tag: t.warmTag, text: t.warmAskI, stage: 0 };   // "what should I call you?"
     const q = ses && ses.questions[Math.min(ses.idx, ses.questions.length - 1)];
     if (!q) return { tag: t.followTag, text: t.question, stage: 3 };
     const stage = q.stage || ses.idx + 1;
@@ -430,7 +435,7 @@
   // answers = [{ question_id, question, transcript }] for the report.
   function newSession(data) {
     return { id: data.session_id || "", questions: data.questions, idx: 0, mock: !!data.mock,
-      follow: null, used: 0, answers: [], done: false, report: null };
+      follow: null, used: 0, answers: [], done: false, report: null, warm: "ask", name: "" };
   }
   // Without the backend (or opening #interview directly) the sample questions are used, so answering still works.
   function ensureSession() {
@@ -876,12 +881,15 @@
               <div class="slide-body"><small>${esc(t.presentSub)}</small><strong>${esc(state.form.course || t.courseName)}</strong><span>${esc(t.presHint)}</span></div>
               <div class="slide-foot"><span class="muted" style="font-size:14px">${esc(t.elapsed)} <span id="timer">${fmt(seconds)}</span>・${esc(t.suggest)}</span></div>
             </div>
-            <div class="card stack">
+            ${PRES.warm === "ask" ? `<div class="card stack">
+              <div class="ask"><span class="avatar">AI</span><div><span class="muted">${esc(t.warmTag)}</span><p>${esc(t.warmAskP)}</p></div></div>
+              ${answerBlock()}
+            </div>` : `<div class="card stack">
               <div><b style="font-size:16px">${esc(t.listenTitle)}</b><p class="note" style="font-size:14px;color:var(--ink-2)">${esc(t.listenBody)}</p></div>
               ${transcriptBox(t.presTx)}
               <p class="note tx-note" id="txNote" role="status"></p>
               <div class="acts"><button type="button" class="btn dark" data-action="toQa"${ANS.mode === "thinking" ? " disabled" : ""}>${esc(ANS.mode === "thinking" ? t.presMaking : t.presDone)}</button></div>
-            </div>` : `
+            </div>`}` : `
             <div class="call">${interviewerBlock()}<div class="card stack" style="gap:10px">
               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">${esc(t.qaTitleN.replace("{n}", state.session ? state.session.questions.length : 3))}</b><button type="button" class="btn small" data-action="toTalk">${esc(t.redo)}</button></div>
               ${(state.session ? state.session.questions : []).map((q, i) => `<div class="q ${i === state.session.idx ? "on" : ""}"><span class="muted">${esc(t.qLabel.replace("{n}", i + 1))}</span><span>${esc(q.text)}</span></div>`).join("")}
@@ -1398,6 +1406,7 @@
     document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t[el.dataset.i18n]; });
     $("homeBtn").hidden = route() === "intro";
     document.body.classList.toggle("on-intro", route() === "intro");
+    document.body.classList.toggle("on-prep", route() === "prep");
     document.querySelectorAll("[data-lang]").forEach((b) => {
       b.classList.toggle("on", b.dataset.lang === state.lang);
       b.setAttribute("aria-pressed", b.dataset.lang === state.lang);
@@ -1452,7 +1461,7 @@
     // Browsers only allow speech after the user has clicked something on the page;
     // on a direct page load it fails quietly and "Read again" still works.
     if (r === "interview") { ensureSession(); ANS.mode = "idle"; ANS.note = ""; loadStt(); }
-    if (r === "present") { state.session = null; PRES.talk = ""; STT.finals = []; STT.partial = ""; ANS.mode = "idle"; ANS.note = ""; loadStt(); }
+    if (r === "present") { state.session = null; PRES.talk = ""; PRES.warm = ""; PRES.group = null; STT.finals = []; STT.partial = ""; ANS.mode = "idle"; ANS.note = ""; loadStt(); }
     if (r === "prep") { PREP.restDone = false; PREP.handoff = false; ANS.mode = "idle"; loadStt(); fetchQuestions(); enterWaitingRoom(); askMic(); }
     else if (r === "interview" && PREP.handoff) { PREP.handoff = false; afterRest(); }   // resting heart rate already measured
     else if (r === "interview" || r === "present") enterWaitingRoom();
@@ -1749,7 +1758,7 @@
     if (r !== "interview" && r !== "present") return;
     startRecording();
     if (r === "interview") speakFirst();
-    else { seconds = 0; const el = $("timer"); if (el) el.textContent = fmt(0); startListening(); }
+    else { seconds = 0; const el = $("timer"); if (el) el.textContent = fmt(0); PRES.warm = "ask"; sayThenListen(t.warmAskP); }
   }
   function speakFirst() { setTimeout(() => { if (route() === "interview") sayThenListen(currentQuestion().text); }, 300); }
   function endHeart() {
@@ -2078,6 +2087,7 @@
     fd.append("course", state.form.course || "");
     fd.append("qcount", String(state.form.qcount || 3));
     fd.append("transcript", talk);
+    if (PRES.group) fd.append("group", String(PRES.group));
     let data = null;
     try { const res = await fetch("api/start", { method: "POST", body: fd }); if (res.ok) data = await res.json(); } catch (e) { /* sample below */ }
     if (route() !== "present") return;
@@ -2085,6 +2095,7 @@
       : t.qa.slice(0, state.form.qcount || 3).map((q, i) => ({ id: `q${i + 1}`, stage: i + 1, text: q[1] }));
     state.session = newSession({ session_id: data && data.session_id, mock: !data || !!data.mock, questions: qs });
     state.session.kind = "present";
+    state.session.warm = "done";
     state.phase = "qa";
     STT.finals = []; STT.partial = ""; ANS.note = "";
     sayThenListen(qs[0].text);
@@ -2097,7 +2108,7 @@
     ses.idx++;
     sayThenListen(ses.questions[ses.idx].text);
   }
-  const PRES = { talk: "" };
+  const PRES = { talk: "", warm: "", group: null };   // warm: "ask" while the professor waits for the group number
 
   // The interviewer says something, then the microphone opens for the answer.
   async function sayThenListen(text) {
@@ -2113,7 +2124,8 @@
 
   async function submitAnswer() {
     const ses = state.session;
-    if (!ses || ANS.mode === "thinking" || ses.done) return;
+    const warmP = route() === "present" && PRES.warm === "ask";
+    if (!warmP && (!ses || ANS.mode === "thinking" || ses.done)) return;
     const box = $("typedAnswer");
     if (box) ANS.typed = box.value;
     stopListening();
@@ -2123,6 +2135,8 @@
       startListening().then(() => { ANS.note = t.ansEmpty; paintTx(); });
       return;
     }
+    if (warmP) return warmUpPresent(text);
+    if (ses.warm === "ask") return warmUpInterview(ses, text);
     const q = ses.questions[ses.idx];
     const qid = ses.follow ? `${q.id}-f${ses.used}` : q.id;
     if (route() === "present") return presentNext(ses, q, text);
@@ -2137,7 +2151,7 @@
         body: JSON.stringify({
           lang: practiceLang(), track: I18N.en.tracks[state.form.track][0], session_id: ses.id,
           question_id: qid, question: q.text, follow_up: ses.follow || "", follow_ups_used: ses.used,
-          total: ses.questions.length, transcript: text,
+          total: ses.questions.length, transcript: text, name: ses.name || "",
         }),
       });
       if (res.ok) r = await res.json();
@@ -2165,6 +2179,68 @@
 
   // keep typed text when the page re-renders (heart-rate alert, music panel)
   document.addEventListener("input", (e) => { if (e.target.id === "typedAnswer") ANS.typed = e.target.value; });
+  // ---------- warm-up: one ungraded exchange after the resting heart rate, like a real interview or class ----------
+  // Not during the measurement: talking raises the heart rate and moves the head (the teammate's protocol is silent too).
+  function warmUpInterview(ses, text) {
+    ses.name = guessName(text);
+    ses.warm = "done";
+    STT.finals = []; STT.partial = "";
+    const hi = ses.name ? t.warmReplyI.replace("{name}", ses.name) : t.warmReplyNoName;
+    sayThenListen(hi + " " + currentQuestion().text);
+  }
+  function warmUpPresent(text) {
+    PRES.group = guessGroup(text);
+    PRES.warm = "done";
+    STT.finals = []; STT.partial = "";
+    seconds = 0;
+    const el = $("timer");
+    if (el) el.textContent = fmt(0);
+    sayThenListen(PRES.group ? t.warmReplyP.replace("{n}", PRES.group) : t.warmReplyPNo);
+  }
+  // "我叫王小明" / "叫我小明就好" / "王小明" / "My name is Alex" -> the name; "" when unsure (then no name is used)
+  function guessName(text) {
+    const s = String(text).replace(/[，。！？、,.!?]/g, " ").trim();
+    let m = /(?:我叫做|我叫|我是|叫我|名字是|名字叫|我姓)\s*([\u4e00-\u9fff]{1,8})/.exec(s);
+    let name = m ? m[1] : "";
+    if (!name) { m = /(?:my name is|i am|i'm|call me|this is)\s+([a-z][a-z-]{0,19})/i.exec(s); if (m) name = m[1]; }
+    if (!name) {
+      const bare = s.replace(/\s+/g, " ").trim();
+      if (/^[\u4e00-\u9fff]{2,4}$/.test(bare)) name = bare;
+      else if (/^[a-z]+( [a-z]+)?$/i.test(bare) && bare.length <= 20) name = bare.split(" ")[0];
+    }
+    if (!name) return "";
+    name = name.replace(/(就好了?|就可以了?|就行|喔|哦|啦|呀|吧|同學|今年.*|來自.*|目前.*)$/, "");
+    if (name.includes("的")) name = name.split("的").pop();
+    if (/^[\u4e00-\u9fff]+$/.test(name) && name.length > 4) name = name.slice(0, 3);
+    if (/^[a-z]/i.test(name)) name = name[0].toUpperCase() + name.slice(1).toLowerCase();
+    return name.length >= 1 && name.length <= 20 ? name : "";
+  }
+  const ZH_DIGIT = { 零: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  const EN_NUM = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  function zhNumber(x) {   // "3" / "三" / "十二" / "二十" -> number (1-99)
+    if (/^\d+$/.test(x)) return Number(x);
+    const m = /^([一二兩三四五六七八九])?十([一二三四五六七八九])?$/.exec(x);
+    if (m) return (m[1] ? ZH_DIGIT[m[1]] : 1) * 10 + (m[2] ? ZH_DIGIT[m[2]] : 0);
+    return x.length === 1 && x in ZH_DIGIT ? ZH_DIGIT[x] : null;
+  }
+  // "我們是第三組" / "第 3 組" / "三組" / "group 5" / "5" -> group number; null when unsure
+  function guessGroup(text) {
+    const s = String(text);
+    let n = null;
+    const m = /第?\s*([0-9]{1,2}|[一二兩三四五六七八九十]{1,3})\s*組/.exec(s);
+    if (m) n = zhNumber(m[1]);
+    if (n === null) {
+      const e = new RegExp(`group\\s*(?:number\\s*)?(\\d{1,2}|${EN_NUM.join("|")})`, "i").exec(s);
+      if (e) n = /\d/.test(e[1]) ? Number(e[1]) : EN_NUM.indexOf(e[1].toLowerCase()) + 1;
+    }
+    if (n === null) {
+      // a short answer that is just a number: "3" / "三" / "我們三"
+      const d = /^\D*?(\d{1,2})\D*$/.exec(s) || /^[^一二兩三四五六七八九十]*([一二兩三四五六七八九十]{1,3})[^一二兩三四五六七八九十]*$/.exec(s);
+      if (d && s.length <= 12) n = zhNumber(d[1]);
+    }
+    return n && n > 0 && n < 100 ? n : null;
+  }
+
   function transcriptBox(title) {
     return STT.status === "fail" && (ANS.mode === "listening" || ANS.mode === "idle")
       ? `<textarea id="typedAnswer" class="tx-type" rows="4" placeholder="${esc(t.typePh)}">${esc(ANS.typed)}</textarea>`
