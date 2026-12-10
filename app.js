@@ -548,7 +548,7 @@
   // 畫面上的題目，在有後端時（worker/ 裡的 Cloudflare Worker）來自 /api/start。
   // 沒有後端時（例如在自己電腦上預覽，或 Cloudflare 還沒設定好）就改用範例題目，
   // 這樣網頁無論如何都能用。
-
+  //
   // 取得「現在要問的題目」，回傳 { tag 題號標籤, text 題目文字, stage 第幾題 }。
   // 依序判斷：暖身階段 → 問名字；還沒有題目 → 顯示範例追問；正在追問 → 追問文字；否則 → 目前這一題。
   function currentQuestion() {
@@ -2750,7 +2750,7 @@
 
   // ==================== 19. 報告模式流程：報告（即時逐字稿）→ 教授依內容提問 → 作答 ====================
   // 這裡沒有追問：教授每題只問一次，就像課堂報告後的問答時間。
-
+  //
   // 按下「我講完了，開始提問」：收集報告內容 → 送到 /api/start 請 AI 依內容出題 → 進入問答階段，唸出第一題。
   async function presentDone() {
     // 已經在出題中，就不要重複送出
@@ -2903,7 +2903,7 @@
   document.addEventListener("input", (e) => { if (e.target.id === "typedAnswer") ANS.typed = e.target.value; });
   // ==================== 20. 暖身：量完平靜心率後一段不計分的對話，就像真的面試或課堂一樣 ====================
   // 不在量心率的時候進行：說話會讓心率上升、頭也會動（隊友的量測流程也是全程安靜）。
-
+  //
   // 面試暖身：從回答中猜出名字，面試官打招呼（有名字就叫名字），接著唸出第一題
   function warmUpInterview(ses, text) {
     ses.name = guessName(text);
@@ -2922,50 +2922,70 @@
     if (el) el.textContent = fmt(0);
     sayThenListen(PRES.group ? t.warmReplyP.replace("{n}", PRES.group) : t.warmReplyPNo);
   }
-  // "我叫王小明" / "叫我小明就好" / "王小明" / "My name is Alex" -> the name; "" when unsure (then no name is used)
+  // 從暖身的回答中猜出名字："我叫王小明" / "叫我小明就好" / "王小明" / "My name is Alex" → 名字；
+  // 不確定時回傳 ""（之後就不叫名字，避免叫錯）
   function guessName(text) {
+    // 先把標點換成空白
     const s = String(text).replace(/[，。！？、,.!?]/g, " ").trim();
+    // 方法 1：找「我叫／我是／叫我／名字是…」後面的 1–8 個中文字
     let m = /(?:我叫做|我叫|我是|叫我|名字是|名字叫|我姓)\s*([\u4e00-\u9fff]{1,8})/.exec(s);
     let name = m ? m[1] : "";
+    // 方法 2：英文的 "my name is / I'm / call me…" 後面的單字
     if (!name) { m = /(?:my name is|i am|i'm|call me|this is)\s+([a-z][a-z-]{0,19})/i.exec(s); if (m) name = m[1]; }
+    // 方法 3：整句只有 2–4 個中文字（例如只說「王小明」），或只有一兩個英文單字（取第一個）
     if (!name) {
       const bare = s.replace(/\s+/g, " ").trim();
       if (/^[\u4e00-\u9fff]{2,4}$/.test(bare)) name = bare;
       else if (/^[a-z]+( [a-z]+)?$/i.test(bare) && bare.length <= 20) name = bare.split(" ")[0];
     }
     if (!name) return "";
+    // 清理：去掉名字後面多抓到的字（就好、喔、同學、今年…等）
     name = name.replace(/(就好了?|就可以了?|就行|喔|哦|啦|呀|吧|同學|今年.*|來自.*|目前.*)$/, "");
+    // 「資管系的王小明」→ 取「的」後面那段
     if (name.includes("的")) name = name.split("的").pop();
+    // 中文名字太長（超過 4 個字）只取前 3 個字
     if (/^[\u4e00-\u9fff]+$/.test(name) && name.length > 4) name = name.slice(0, 3);
+    // 英文名字改成首字大寫，例如 alex → Alex
     if (/^[a-z]/i.test(name)) name = name[0].toUpperCase() + name.slice(1).toLowerCase();
     return name.length >= 1 && name.length <= 20 ? name : "";
   }
+  // 中文數字對照表
   const ZH_DIGIT = { 零: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  // 英文數字 one～twelve（位置 + 1 就是數值）
   const EN_NUM = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-  function zhNumber(x) {   // "3" / "三" / "十二" / "二十" -> number (1-99)
+  function zhNumber(x) {   // 把 "3" / "三" / "十二" / "二十" 轉成數字（1–99）；看不懂回傳 null
+    // 阿拉伯數字直接轉
     if (/^\d+$/.test(x)) return Number(x);
+    // 有「十」的：十位數（沒寫就是 1）× 10 + 個位數（沒寫就是 0）
     const m = /^([一二兩三四五六七八九])?十([一二三四五六七八九])?$/.exec(x);
     if (m) return (m[1] ? ZH_DIGIT[m[1]] : 1) * 10 + (m[2] ? ZH_DIGIT[m[2]] : 0);
+    // 單一個中文數字
     return x.length === 1 && x in ZH_DIGIT ? ZH_DIGIT[x] : null;
   }
-  // "我們是第三組" / "第 3 組" / "三組" / "group 5" / "5" -> group number; null when unsure
+  // 從暖身的回答中猜出組別號碼："我們是第三組" / "第 3 組" / "三組" / "group 5" / "5" → 組號；不確定時回傳 null
   function guessGroup(text) {
     const s = String(text);
     let n = null;
+    // 方法 1：「第 X 組」或「X 組」
     const m = /第?\s*([0-9]{1,2}|[一二兩三四五六七八九十]{1,3})\s*組/.exec(s);
     if (m) n = zhNumber(m[1]);
+    // 方法 2：英文 "group 5" / "group number five"
     if (n === null) {
       const e = new RegExp(`group\\s*(?:number\\s*)?(\\d{1,2}|${EN_NUM.join("|")})`, "i").exec(s);
       if (e) n = /\d/.test(e[1]) ? Number(e[1]) : EN_NUM.indexOf(e[1].toLowerCase()) + 1;
     }
     if (n === null) {
-      // a short answer that is just a number: "3" / "三" / "我們三"
+      // 方法 3：很短的回答（12 個字以內）裡只有一個數字："3" / "三" / "我們三"
       const d = /^\D*?(\d{1,2})\D*$/.exec(s) || /^[^一二兩三四五六七八九十]*([一二兩三四五六七八九十]{1,3})[^一二兩三四五六七八九十]*$/.exec(s);
       if (d && s.length <= 12) n = zhNumber(d[1]);
     }
+    // 只接受 1–99
     return n && n > 0 && n < 100 ? n : null;
   }
 
+  // ==================== 21. 逐字稿與作答區塊 ====================
+  // 產生逐字稿區塊的 HTML。語音辨識還不能用（下載中或失敗）且在等待作答時，顯示可以打字的文字框；
+  // 否則顯示即時逐字稿（聆聽中時標題旁有麥克風音量條）。文字內容由 paintTx() 填入。
   function transcriptBox(title) {
     return STT.status !== "ready" && (ANS.mode === "listening" || ANS.mode === "idle")
       ? `<textarea id="typedAnswer" class="tx-type" rows="4" placeholder="${esc(t.typePh)}">${esc(ANS.typed)}</textarea>`
@@ -3022,6 +3042,7 @@
   const tts = window.speechSynthesis || null;
   // 瀏覽器可用的聲音清單
   let voices = [];
+  // 讀取（或重新讀取）瀏覽器的聲音清單
   const loadVoices = () => { voices = tts ? tts.getVoices() : []; };
   // 聲音清單變動時（例如載入完成）重新讀取
   if (tts) { loadVoices(); tts.addEventListener("voiceschanged", loadVoices); }
@@ -3038,6 +3059,7 @@
     const want = lang === "en" ? ["en-US", "en-GB", "en"] : ["zh-TW", "zh-CN", "zh"];
     // 把語言代碼統一成小寫、用「-」連接（有些系統寫成 zh_TW）
     const norm = (v) => v.lang.replace("_", "-").toLowerCase();
+    // 幫一個聲音打分數（越高越好，-1 = 不能用）
     const score = (v) => {
       // 這個聲音的語言排在 want 的第幾個；不在清單裡，或是粵語，就給 -1（不考慮）
       const i = want.findIndex((w) => norm(v).startsWith(w.toLowerCase()));
@@ -3060,11 +3082,13 @@
   // 把文字切成一句一句（每段最多 max 個字），長文字才不會被截斷（Chrome 單次朗讀超過約 15 秒就會停掉）。
   // 60 個字大約是 12 秒的中文語音。
   function chunks(text, max = 60) {
+    // 先依句號、問號、驚嘆號、分號或換行切成句子
     const parts = text.match(/[^。！？!?；;\n]+[。！？!?；;]*|\n+/g) || [text];
     const out = [];
     parts.forEach((p) => {
       p = p.trim();
       if (!p) return;
+      // 短句盡量和前一段合併（不超過 max 字），減少停頓；單句太長就硬切成每 max 字一段
       const last = out[out.length - 1];
       if (last && last.length + p.length <= max) out[out.length - 1] = last + " " + p;
       else for (let i = 0; i < p.length; i += max) out.push(p.slice(i, i + max));
@@ -3072,45 +3096,59 @@
     return out;
   }
 
-  // speak(text, lang): reads text aloud; later the interview turn loop will call this with each new question.
-  // Returns a promise that resolves when speaking ends (or is stopped).
+  // speak(text, lang)：把文字唸出來；面試的一問一答流程（sayThenListen）每次都會用它唸出新題目或回應。
+  // 回傳一個 Promise，唸完（或被停止）時完成，所以可以用 await 等它唸完。
+  // speakRun：第幾次朗讀的編號，用來判斷某次朗讀是否已經被新的朗讀取代
   let speakRun = 0;
   async function speak(text = currentQuestion().text, lang = state.lang) {
+    // 瀏覽器不支援語音合成：直接結束
     if (!tts) return;
-    const run = ++speakRun;          // a newer call cancels this one
+    const run = ++speakRun;          // 新的呼叫會取代這一次
+    // 停掉正在唸的內容
     tts.cancel();
     await voicesReady();
+    // 等待聲音清單期間又有新的朗讀：這次就不唸了
     if (run !== speakRun) return;
     const voice = pickVoice(lang);
     const parts = chunks(text);
     return new Promise((resolve) => {
-      // Some browsers never fire "end" (no voice installed, tab in the background): give up after a generous time
-      // so the microphone still opens. About 0.35 s per character covers slow Chinese speech.
+      // 有些瀏覽器永遠不會發出「唸完」事件（沒有安裝語音、分頁在背景）：等一段寬鬆的時間後就放棄，
+      // 讓麥克風仍然能打開。每個字約 0.35 秒，連很慢的中文語速也夠用。
       const guard = setTimeout(() => done(), 5000 + text.length * 350);
+      // 唸完：取消保險計時器、停止嘴巴動畫（如果還是最新的一次）、完成 Promise
       const done = () => { clearTimeout(guard); if (run === speakRun) setTalking(false); resolve(); };
+      // 每一段建立一個「朗讀內容」（utterance），依序排進瀏覽器的朗讀佇列
       parts.forEach((p, i) => {
         const u = new SpeechSynthesisUtterance(p);
+        // 沒找到合適的聲音時，至少告訴瀏覽器用哪種語言
         u.lang = voice ? voice.lang : (lang === "en" ? "en-US" : "zh-TW");
         if (voice) u.voice = voice;
-        const vc = IV_VOICE[ivId()] || [1, 1];   // each interviewer keeps the same pitch and speed
+        const vc = IV_VOICE[ivId()] || [1, 1];   // 每位面試官固定使用同樣的音高和語速
         u.pitch = vc[0]; u.rate = vc[1];
+        // 第一段開始唸時，面試官開始動嘴巴
         if (i === 0) u.onstart = () => { if (run === speakRun) setTalking(true); };
-        // cancel() fires "end"/"error" on old utterances late, so events from old runs are ignored
+        // cancel() 會比較晚才對舊的朗讀內容發出 "end" / "error" 事件，所以舊一輪的事件要忽略（done 裡有檢查 run）
+        // 最後一段唸完才算全部唸完
         if (i === parts.length - 1) u.onend = done;
+        // 出錯：如果是被中斷或取消（例如換題），只完成 Promise；其他錯誤就當作唸完
         u.onerror = (e) => { if (e.error !== "interrupted" && e.error !== "canceled") done(); else resolve(); };
         tts.speak(u);
       });
     });
   }
+  // 立刻停止說話：讓編號前進（舊的朗讀失效）、取消朗讀、停止嘴巴動畫
   function stopSpeaking() {
     speakRun++;
     if (tts) tts.cancel();
     setTalking(false);
   }
-  window.coachSpeak = speak;   // handy for testing in the console: coachSpeak("你好")
+  window.coachSpeak = speak;   // 方便在瀏覽器主控台測試：coachSpeak("你好")
 
-  // ---------- events ----------
+  // ==================== 23. 事件處理 ====================
+  // 整個網頁只綁一個 click 監聽器（事件委派）：按鈕用 data-action 屬性標明要做什麼，
+  // 這樣 render() 重畫畫面後，新的按鈕也不需要重新綁定。
   document.addEventListener("click", (e) => {
+    // 語言切換按鈕：換語言、存起來、重畫
     const langBtn = e.target.closest("[data-lang]");
     if (langBtn) {
       state.lang = langBtn.dataset.lang;
@@ -3119,79 +3157,96 @@
       render();
       return;
     }
+    // 找到被點的元素（或它的上層）中有 data-action 的那一個
     const el = e.target.closest("[data-action]");
     if (!el) return;
     const a = el.dataset.action;
+    // 依動作名稱分別處理：
+    // mode 切換練習模式、cam 開關鏡頭、music 播放放鬆音樂
     if (a === "mode") { if (state.mode !== el.dataset.value) { state.mode = el.dataset.value; render(); } }
     else if (a === "cam") toggleCamera();
     else if (a === "music") { state.panel = "music"; render(); startMusic(); }
     else if (a === "dismiss") {
-      // "No thanks" on the prompt: stay quiet until the next question. "Stop music" just stops.
+      // 在提示框按「不用了」：到下一題之前都不再提示。按「停止音樂」則只是停止音樂。
       if (state.panel === "alert") HR.quietQ = questionNo();
       stopMusic(); state.panel = "none"; HR.alertPct = 0; render();
     }
+    // skipRest 跳過等候室、toQa 報告講完開始提問
     else if (a === "skipRest") finishRest(true);
     else if (a === "toQa") presentDone();
-    else if (a === "toTalk") {   // present again: clear the talk and the questions
+    else if (a === "toTalk") {   // 重新報告：清掉報告內容和問題，回到報告階段並開始聆聽
       stopSpeaking(); stopListening();
       state.phase = "talk"; state.session = null; STT.finals = []; STT.partial = ""; ANS.mode = "idle"; ANS.note = "";
       seconds = 0; render(); startListening();
     }
+    // sel 報告頁選擇要看哪一題的回饋；speak「再唸一次題目」（報告暖身時重問組別）；
+    // ansStart / ansDone 開始／完成作答；start 開始模擬面試
     else if (a === "sel") { state.sel = Number(el.dataset.value); render(); }
     else if (a === "speak") sayThenListen(route() === "present" && PRES.warm === "ask" ? t.warmAskP : currentQuestion().text);
     else if (a === "ansStart") startListening();
     else if (a === "ansDone") submitAnswer();
     else if (a === "start") startInterview(el);
+    // 設定頁的分段選擇（練習語言、報告後提問數）：存值，並只更新同一組按鈕的選取狀態（不重畫整頁）
     else if (a === "speakLang" || a === "qcount") {
       state.form[a] = a === "qcount" ? Number(el.dataset.value) : el.dataset.value;
       el.parentElement.querySelectorAll("[role=radio]").forEach((b) => b.setAttribute("aria-checked", b === el));
     }
+    // pick 點「上傳檔案」→ 觸發隱藏的檔案選擇框；unfile 移除檔案；aiRetry 重新產生 AI 回饋（清掉舊結果後重畫）
     else if (a === "pick") { const inp = $(el.dataset.value + "File"); if (inp) inp.click(); }
     else if (a === "unfile") removeUpload(el.dataset.value);
     else if (a === "aiRetry") { if (state.session) { state.session.report = null; state.session.reportTries = 0; } render(); }
   });
 
-  // File chosen with the upload button
+  // 用「上傳檔案」按鈕選好檔案時（隱藏的 input 有 data-upload 屬性，值是 "jd" 或 "resume"）
   document.addEventListener("change", (e) => {
     const key = e.target.dataset && e.target.dataset.upload;
     if (!key) return;
     const file = e.target.files[0];
-    e.target.value = "";  // allow choosing the same file again
+    e.target.value = "";  // 清空，讓使用者可以再選同一個檔案
     handleUpload(key, file);
   });
 
-  // Drag a file onto the job description / resume text box (plain text drops still work normally)
+  // 把檔案拖曳到職缺說明／履歷文字框上（拖曳一般文字進去仍照常運作）
+  // dropTarget：找出拖曳位置所在的可放置區域（有 data-drop 的文字框，或 data-drop-card 卡片）
   const dropTarget = (e) => (e.target.closest ? e.target.closest("textarea[data-drop], [data-drop-card]") : null);
+  // 拖曳經過：允許放下（preventDefault），並加上 dragging 樣式提示使用者；離開時拿掉樣式
   document.addEventListener("dragover", (e) => {
     const ta = dropTarget(e);
     if (ta) { e.preventDefault(); ta.classList.add("dragging"); }
   });
   document.addEventListener("dragleave", (e) => { const ta = dropTarget(e); if (ta) ta.classList.remove("dragging"); });
+  // 放下：如果拖進來的是檔案，就阻止瀏覽器直接打開檔案，改成讀取文字放進文字框
   document.addEventListener("drop", (e) => {
     const ta = dropTarget(e);
     if (!ta) return;
     ta.classList.remove("dragging");
+    // 拖進來的不是檔案（例如一段文字）：交給瀏覽器照常處理
     if (!e.dataTransfer.files.length) return;
     e.preventDefault();
     handleUpload(ta.dataset.field || ta.dataset.key, e.dataTransfer.files[0]);
   });
 
 
-  // Setup form: remember values; changing the field swaps the position list in place (no re-render).
+  // 設定頁表單：使用者輸入時把值記到 state；換「應徵領域」時，直接替換職缺下拉選單的選項（不重畫整頁）。
+  // 有 data-field 屬性的欄位才處理，屬性值就是欄位名稱。
   document.addEventListener("input", (e) => {
     const k = e.target.dataset && e.target.dataset.field;
     if (!k) return;
+    // 換領域：職缺重設為第一個，並更新職缺選單
     if (k === "track") {
       state.form.track = Number(e.target.value);
       state.form.job = 0;
       const js = $("jobSel");
       if (js) js.innerHTML = jobOptions();
     } else if (k === "job") state.form.job = Number(e.target.value);
+    // 音樂音量滑桿：即時調整音量（0–100 換成 0–1）
     else if (k === "volume") {
       state.volume = Number(e.target.value);
       if (coach) coach.setVolume(state.volume / 100);
     }
+    // 放鬆音樂勾選框
     else if (k === "relax") state.form.relax = e.target.checked;
+    // 其他文字欄位（履歷、職缺說明、課程主題）：存值；履歷／職缺說明要更新準備清單；有字數統計就更新字數
     else {
       state.form[k] = e.target.value;
       if (ATTACH[k]) refreshReady();
@@ -3200,6 +3255,8 @@
     }
   });
 
+  // 網址的 # 改變（點連結、上一頁／下一頁）時換頁
   window.addEventListener("hashchange", onRouteChange);
+  // 啟動：網頁一打開就依目前網址畫出對應的頁面
   onRouteChange();
 })();
